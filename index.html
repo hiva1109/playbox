@@ -147,6 +147,9 @@ button.primary{background:var(--accent);color:#fff}
 .mem .x{min-height:32px;padding:0 10px;font-size:14px;background:#f1f3f8;color:#4b5a7a}
 .mem .x.sure{background:var(--accent);color:#fff}
 .famadd{flex-wrap:wrap}.famadd button{min-height:40px;font-size:16px;padding:0 12px}
+.tog{display:flex;gap:8px;align-items:flex-start;font:400 17px/1.35 "Jua",sans-serif;color:#1d2740;margin:4px 0 6px}.tog input{width:22px;height:22px;flex:none;margin-top:1px}.tog small{display:block;font:13px/1.4 "Gowun Dodum",sans-serif;color:#4b5a7a}
+#cheer{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 0;font:400 19px "Jua",sans-serif;color:#1d2740}#cheer:empty{display:none}#cheer svg{width:46px;height:46px;flex:none}
+.pad{display:grid;place-items:center}.pad svg{width:70%;height:auto;pointer-events:none}
 .pick.face{background:#fff4c9}.pick.face svg{width:88%}
 .thumb{display:block;width:96px;margin:0 auto 10px;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 #0002}
 .thumb svg{display:block;width:100%;height:auto}
@@ -198,6 +201,7 @@ button.primary{background:var(--accent);color:#fff}
   <div class="tiles" id="gameRow"></div>
   <details id="fam"><summary>우리 가족 사진 넣기 (가족 찾기·미로·까꿍에 나와요)</summary>
     <p class="cnt">사진은 이 기기에만 저장되고, 어디로도 보내지 않아요. 얼굴이 가운데 오는 사진이 좋아요.</p>
+    <label class="tog"><input type="checkbox" id="famMix"> 여러 놀이에 가족 얼굴 섞기 <small>(짝꿍·어디 있을까·몇 개·없어진 것·다음은 뭘까·크기·퍼즐·따라 하기·톡톡·까꿍·길 찾기·둘이 같이)</small></label>
     <div class="fam" id="famList"></div>
     <p class="cnt" id="famMsg" role="status"></p>
     <div class="row famadd" id="famAdd"></div>
@@ -217,7 +221,7 @@ button.primary{background:var(--accent);color:#fff}
 </section>
 </main>
 <div id="rest" role="status"><span>잠깐 쉬어 갈까요? 집에서 진짜 빨간 물건을 찾아봐요!</span><button id="restOk">좋아요</button></div>
-<div id="win" role="dialog" aria-modal="true" aria-labelledby="wt"><div class="wcard"><div class="fx" id="fx" aria-hidden="true"></div><div class="got" id="got"></div><h2 id="wt">다 했어요!</h2><div class="stars" id="stars"></div><p id="msg"></p><div class="wb"><button id="again" class="primary">한 번 더</button><button id="home2">다른 놀이</button></div></div></div>
+<div id="win" role="dialog" aria-modal="true" aria-labelledby="wt"><div class="wcard"><div class="fx" id="fx" aria-hidden="true"></div><div class="got" id="got"></div><h2 id="wt">다 했어요!</h2><div class="stars" id="stars"></div><p id="msg"></p><p id="cheer"></p><div class="wb"><button id="again" class="primary">한 번 더</button><button id="home2">다른 놀이</button></div></div></div>
 <script>
 {
 const SH = {
@@ -317,6 +321,7 @@ function winShow(title, stars, msg){
   const s = giveSticker();
   $('wt').textContent = title; $('stars').textContent = stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';
   $('got').innerHTML = stickerSvg(s); $('msg').textContent = msg + ' 스티커를 하나 받았어요!';
+  { const fp = famPool(), f = fp.length ? fp[rnd(fp.length)] : null; $('cheer').innerHTML = f ? face(f.m) + '<span>' + esc(josa(f.n, '도', '도')) + ' 박수 짝짝!</span>' : ''; }
   const fx = $('fx'); fx.innerHTML = '';
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 0; i < 28; i++) fx.insertAdjacentHTML('beforeend', `<i style="left:${rnd(100)}%;background:${CO[i % 8][1]};animation-delay:${rnd(500)}ms"></i>`);
   $('win').classList.add('show'); say(title); try { $('again').focus({preventScroll:true}); } catch (e) {}
@@ -326,6 +331,9 @@ function winShow(title, stars, msg){
 let family = load('playbox-family', []);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
 const famWithPhoto = () => family.filter(m => m.img && m.name.trim());
+let famMix = load('playbox-fammix', true);
+/* 놀이에 섞을 가족: 켜져 있을 때만, 이름이 같은 사람은 하나만(정답 판정이 이름으로 되는 놀이가 있어서) */
+function famPool(){ if (!famMix) return []; const seen = new Set(); return famWithPhoto().filter(m => !seen.has(m.name) && seen.add(m.name)).map(m => ({id:'f' + m.id, m, n:m.name})); }
 /* 숨긴 화면 안의 같은 id 를 가리키면 일부 브라우저에서 동그랗게 잘리지 않아, 얼굴마다 id 를 따로 쓴다 */
 let faceN = 0;
 function faceInner(m){
@@ -339,10 +347,10 @@ function toFace(file){
     const fr = new FileReader();
     fr.onerror = no;
     fr.onload = () => { const im = new Image(); im.onerror = no;
-      im.onload = () => { const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 240;
+      im.onload = () => { const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 360;
         /* 얼굴은 보통 사진 위쪽에 있어 가운데보다 조금 위를 자른다 */
-        c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2 * .6, s, s, 0, 0, 240, 240);
-        ok(c.toDataURL('image/jpeg', .82)); };
+        c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2 * .6, s, s, 0, 0, 360, 360);
+        ok(c.toDataURL('image/jpeg', .8)); };
       im.src = fr.result; };
     fr.readAsDataURL(file);
   });
@@ -370,17 +378,18 @@ function tap(){
   const fd = $('fd');
   fd.onpointerdown = e => {
     const r = fd.getBoundingClientRect(); const k = AKEYS[rnd(AKEYS.length)];
+    const fp = famPool(), f = fp.length && Math.random() < .35 ? fp[rnd(fp.length)] : null;
     const p = document.createElement('div'); p.className = 'pop';
     p.style.left = (e.clientX - r.left) + 'px'; p.style.top = (e.clientY - r.top) + 'px';
-    p.innerHTML = asvg(k) + `<b>${AN[k][1]}</b>`;
+    p.innerHTML = f ? face(f.m) + `<b>${esc(f.n)}!</b>` : asvg(k) + `<b>${AN[k][1]}</b>`;
     fd.appendChild(p); later(() => p.remove(), 2500);
     while (fd.querySelectorAll('.pop').length > 6) fd.querySelector('.pop').remove();
-    popSound(); say(AN[k][1] + '! ' + AN[k][0]);
+    popSound(); say(f ? f.n + '!' : AN[k][1] + '! ' + AN[k][0]);
     n++; if (!babyMilestone(n, 12)) hud('화면 아무 데나 톡 눌러 봐요', n + '번');
   };
 }
 function peek(){
-  const fam = famWithPhoto();
+  const fam = famPool().map(o => o.m);
   const pick1 = prev => { let it; do { it = fam.length && Math.random() < .5 ? {m:fam[rnd(fam.length)]} : {a:AKEYS[rnd(AKEYS.length)]}; } while (prev && (it.a ? it.a === prev.a : it.m === prev.m)); return it; };
   const art = it => it.a ? asvg(it.a) : face(it.m);
   const nm = it => it.a ? AN[it.a][0] : it.m.name;
@@ -424,12 +433,20 @@ function together(){
   function bigTurn(){
     turnBig = true; busy = false;
     const n = age >= 2 ? 4 : lv.find;
-    let k, ci; do { k = KEYS[rnd(8)]; ci = rnd(8); } while (used.has(k + ci)); used.add(k + ci);
-    const target = make(k, ci), pool = [target], names = new Set([target.n]);
-    while (pool.length < n) { const it = make(KEYS[rnd(8)], rnd(8)); if (!names.has(it.n) && it.k !== k) { names.add(it.n); pool.push(it); } }
+    const fp = famPool();
+    let target, pool, names;
+    if (fp.length && got % 4 === 0) {
+      target = fp[rnd(fp.length)]; pool = [target]; names = new Set([target.n]);
+      for (const o of shuffle(fp.slice())) if (pool.length < n && !names.has(o.n)) { names.add(o.n); pool.push(o); }
+      while (pool.length < n) { const it = make(KEYS[rnd(8)], rnd(8)); if (!names.has(it.n)) { names.add(it.n); pool.push(it); } }
+    } else {
+      let k, ci; do { k = KEYS[rnd(8)]; ci = rnd(8); } while (used.has(k + ci)); used.add(k + ci);
+      target = make(k, ci); pool = [target]; names = new Set([target.n]);
+      while (pool.length < n) { const it = make(KEYS[rnd(8)], rnd(8)); if (!names.has(it.n) && it.k !== k) { names.add(it.n); pool.push(it); } }
+    }
     const opts = shuffle(pool), q = josa(target.n, '을', '를') + ' 찾아요';
     hud(nb() + ' 차례', got + ' / ' + GOAL);
-    stage.innerHTML = draw() + `<div class="turn">${q}</div><div class="grid" style="--cols:${Math.min(n, 4)}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${svg(o)}</button>`).join('') + '</div>';
+    stage.innerHTML = draw() + `<div class="turn">${q}</div><div class="grid" style="--cols:${Math.min(n, 4)}">` + opts.map((o, i) => `<button class="pick${o.m ? ' face' : ''}" data-i="${i}" aria-label="${esc(o.n)}">${pic(o)}</button>`).join('') + '</div>';
     say(nb() + ' 차례! ' + q);
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
@@ -443,7 +460,10 @@ function together(){
     hud(ns() + ' 차례', got + ' / ' + GOAL);
     stage.innerHTML = draw() + `<div class="turn">${ns()}, 풍선을 톡!</div><div class="field" style="height:min(46vh,380px)"><button class="curtain" id="bb" aria-label="풍선" style="background:transparent"><svg viewBox="0 0 80 100" style="width:52%"><ellipse cx="40" cy="40" rx="32" ry="38" fill="${CO[ci][1]}"/><ellipse cx="28" cy="26" rx="7" ry="11" fill="#ffffff66"/><path d="M36 77h8l-4 6z" fill="${CO[ci][1]}"/></svg></button></div>`;
     say(ns() + ' 차례! 풍선을 톡!');
-    $('bb').onclick = () => { if (busy) return; busy = true; popSound(); got++; $('bb').innerHTML = '<span style="font:400 48px Jua,sans-serif;color:#1d2740">뻥!</span>'; say('뻥! ' + ns() + ' 최고!'); later(got >= GOAL ? done : bigTurn, 1100); };
+    $('bb').onclick = () => { if (busy) return; busy = true; popSound(); got++;
+      const fp = famPool(), f = fp.length ? fp[rnd(fp.length)] : null;
+      $('bb').innerHTML = f ? `<span style="width:46%">${face(f.m)}</span><span class="say" style="opacity:1">까꿍! ${esc(f.n)}</span>` : '<span style="font:400 48px Jua,sans-serif;color:#1d2740">뻥!</span>';
+      say(f ? '뻥! 까꿍, ' + f.n + '! ' + ns() + ' 최고!' : '뻥! ' + ns() + ' 최고!'); later(got >= GOAL ? done : bigTurn, f ? 1500 : 1100); };
   }
   function done(){
     stage.innerHTML = draw(); hud('함께 별 ' + GOAL + '개!', '');
@@ -463,10 +483,11 @@ function memory(){
     const ks = shuffle(KEYS.slice()), cs = shuffle([...CO.keys()]);
     items = Array.from({length:C.pairs}, (_, i) => make(ks[i], cs[i]));
   }
+  { const fp = shuffle(famPool()), kf = Math.min(fp.length, Math.max(1, Math.floor(C.pairs / 2))); if (fp.length) items.splice(0, kf, ...fp.slice(0, kf)); }
   const cards = shuffle(items.concat(items));
   let open = [], tries = 0, lock = false;
   stage.innerHTML = `<div class="grid" style="--cols:${C.cols}">` + cards.map((c, i) =>
-    `<button class="card" data-i="${i}" aria-label="뒤집힌 카드"><span class="in"><span class="side bk"></span><span class="side fr">${svg(c)}<b>${c.n}</b></span></span></button>`).join('') + '</div>';
+    `<button class="card" data-i="${i}" aria-label="뒤집힌 카드"><span class="in"><span class="side bk"></span><span class="side fr">${pic(c)}<b>${esc(c.n)}</b></span></span></button>`).join('') + '</div>';
   const el = i => stage.querySelector(`[data-i="${i}"]`);
   const upd = () => hud(C.similar ? '비슷한 것에 속지 말아요' : '같은 그림 두 장을 찾아요', tries + '번 뒤집음');
   upd();
@@ -480,7 +501,7 @@ function memory(){
     if (open.length < 2) return;
     tries++; upd();
     const [a, z] = open; open = [];
-    if (cards[a].n === cards[z].n) {
+    if (cards[a] === cards[z]) {
       for (const x of [a, z]) { el(x).classList.remove('open'); el(x).classList.add('done'); }
       say(cards[a].n + '!');
       if (stage.querySelectorAll('.card.done').length === cards.length) later(() => {
@@ -505,18 +526,26 @@ function find(){
     if (round === rounds) { const nm = big(); winShow((nm ? nm + ', ' : '') + '다 찾았어요!', wrong <= 1 ? 3 : wrong <= 4 ? 2 : 1, rounds + '문제를 모두 찾았어요.'); return; }
     round++; busy = false;
     const C = age === 1 ? {n:lv.find, tricky:0, read:false, cols:lv.find <= 3 ? lv.find : 2} : AGE.find[age];
-    let k, ci;
-    do { k = KEYS[rnd(8)]; ci = rnd(8); } while (used.has(k + ci));
-    used.add(k + ci); target = make(k, ci);
-    const pool = [target], names = new Set([target.n]);
+    const fp = famPool();
+    let pool, names;
     const add = it => { if (!names.has(it.n)) { names.add(it.n); pool.push(it); } };
-    if (C.tricky >= 1) add(make(k, (ci + 1 + rnd(7)) % 8));
-    if (C.tricky >= 2) add(make(KEYS[(KEYS.indexOf(k) + 1 + rnd(7)) % 8], ci));
-    while (pool.length < C.n) { const it = make(KEYS[rnd(8)], rnd(8)); if (age !== 1 || it.k !== k) add(it); }
+    if (fp.length && round % 3 === 1) {
+      target = fp[rnd(fp.length)]; pool = [target]; names = new Set([target.n]);
+      for (const o of shuffle(fp.slice())) if (pool.length < C.n) add(o);
+      while (pool.length < C.n) add(Math.random() < .5 ? animals()[rnd(AKEYS.length)] : make(KEYS[rnd(8)], rnd(8)));
+    } else {
+      let k, ci;
+      do { k = KEYS[rnd(8)]; ci = rnd(8); } while (used.has(k + ci));
+      used.add(k + ci); target = make(k, ci);
+      pool = [target]; names = new Set([target.n]);
+      if (C.tricky >= 1) add(make(k, (ci + 1 + rnd(7)) % 8));
+      if (C.tricky >= 2) add(make(KEYS[(KEYS.indexOf(k) + 1 + rnd(7)) % 8], ci));
+      while (pool.length < C.n) { const it = make(KEYS[rnd(8)], rnd(8)); if (age !== 1 || it.k !== k) add(it); }
+    }
     const opts = shuffle(pool);
     const q = josa(target.n, '을', '를') + ' 찾아요';
     hud(q, round + ' / ' + rounds);
-    stage.innerHTML = `<div class="grid" style="--cols:${C.cols}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${svg(o)}</button>`).join('') + '</div>'
+    stage.innerHTML = `<div class="grid" style="--cols:${C.cols}">` + opts.map((o, i) => `<button class="pick${o.m ? ' face' : ''}" data-i="${i}" aria-label="${esc(o.n)}">${pic(o)}</button>`).join('') + '</div>'
       + `<div class="center"><button id="hear">다시 듣기</button></div>`;
     $('hear').onclick = () => say(q);
     if (!C.read) say(q);
@@ -524,7 +553,7 @@ function find(){
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const o = opts[+b.dataset.i];
       if (o.n === target.n) { busy = true; b.classList.add('good'); say('맞아요!'); streak++; if (age === 1 && streak >= 2) { bump('find', 1); streak = 0; } later(next, 900); }
-      else { wrong++; streak = 0; if (age === 1) bump('find', -1); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say(o.n + '예요. 다시 찾아볼까요?'); }
+      else { wrong++; streak = 0; if (age === 1) bump('find', -1); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say(josa(o.n, '이에요', '예요') + '. 다시 찾아볼까요?'); }
     };
   }
   next();
@@ -538,19 +567,21 @@ function count(){
     if (round === rounds) { const nm = big(); winShow((nm ? nm + ', ' : '') + '잘 셌어요!', wrong <= 1 ? 3 : wrong <= 4 ? 2 : 1, rounds + '문제를 모두 셌어요.'); return; }
     round++; busy = false;
     const C = age === 1 ? {max:lv.count, choices:3} : AGE.count[age];
-    const it = make(KEYS[rnd(8)], rnd(8));
+    const fp = famPool();
+    const it = fp.length && Math.random() < .4 ? fp[rnd(fp.length)] : make(KEYS[rnd(8)], rnd(8));
+    const one = pic(it), what = it.m ? it.n + ' 얼굴' : SH[it.k][0];
     let ans, body, q;
     if (C.op) {
       if (Math.random() < .5) { const a = 1 + rnd(6), b = 1 + rnd(6); ans = a + b; q = a + ' 더하기 ' + b + '는?';
-        body = Array(a).fill(svg(it)).join('') + '<span class="gap"></span>+<span class="gap"></span>' + Array(b).fill(svg(it)).join('');
+        body = Array(a).fill(one).join('') + '<span class="gap"></span>+<span class="gap"></span>' + Array(b).fill(one).join('');
         hud(a + ' + ' + b + ' = ?', round + ' / ' + rounds);
       } else { const a = 3 + rnd(7), b = 1 + rnd(a - 1); ans = a - b; q = a + ' 빼기 ' + b + '는?';
-        body = Array(a - b).fill(svg(it)).join('') + Array(b).fill(`<span class="x">${svg(it)}</span>`).join('');
+        body = Array(a - b).fill(one).join('') + Array(b).fill(`<span class="x">${one}</span>`).join('');
         hud(a + ' − ' + b + ' = ?', round + ' / ' + rounds);
       }
     } else {
-      ans = 1 + rnd(C.max); q = josa(SH[it.k][0], '이', '가') + ' 몇 개일까요?';
-      body = Array(ans).fill(svg(it)).join('');
+      ans = 1 + rnd(C.max); q = josa(what, '이', '가') + ' 몇 개일까요?';
+      body = Array(ans).fill(one).join('');
       hud(q, round + ' / ' + rounds);
     }
     const set = new Set([ans]);
@@ -572,7 +603,8 @@ function simon(){
   const C = AGE.simon[age];
   const P = [['빨강','#e8443a',262],['파랑','#2f7fe0',330],['노랑','#f6b51c',392],['초록','#2ea85a',523]];
   let seq = [], pos = 0, play = false, on = false;
-  stage.innerHTML = '<div class="pads">' + P.map((p, i) => `<button class="pad" data-i="${i}" aria-label="${p[0]}" style="background:${p[1]}"></button>`).join('') + '</div><div class="center"><button id="go">시작</button></div>';
+  const fp = famPool();
+  stage.innerHTML = '<div class="pads">' + P.map((p, i) => `<button class="pad" data-i="${i}" aria-label="${fp[i] ? esc(fp[i].n) : p[0]}" style="background:${p[1]}">${fp[i] ? face(fp[i].m) : ''}</button>`).join('') + '</div><div class="center"><button id="go">시작</button></div>';
   const pads = [...stage.querySelectorAll('.pad')];
   const rec = 'simon' + age, bestOf = () => load('playbox-best', {})[rec] || 0;
   hud('불빛 순서를 기억해서 똑같이 눌러요', '최고 ' + bestOf() + '개');
@@ -604,7 +636,7 @@ function simon(){
 }
 
 /* ===== 새 놀이 공통 ===== */
-const pic = o => o.a ? asvg(o.a) : svg(o);
+const pic = o => o.m ? face(o.m) : o.a ? asvg(o.a) : svg(o);
 const animals = () => AKEYS.map(a => ({id:'a' + a, a, n:AN[a][0]}));
 const shapes = () => KEYS.map(k => ({id:'s' + k, ...make(k, rnd(8)), n:SH[k][0]}));
 const praise = t => (big() ? big() + ', ' : '') + t;
@@ -648,7 +680,8 @@ function missing(){
   const C = {1:{n:3, show:4000, move:false, ch:3}, 2:{n:4, show:3500, move:false, ch:3}, 3:{n:6, show:3000, move:true, ch:4}}[age];
   const rounds = 5;
   quiz(rounds, (round, next, miss) => {
-    const items = shuffle(animals().concat(shuffle(shapes()).slice(0, 4))).slice(0, C.n);
+    const fp = shuffle(famPool()), nf = Math.min(fp.length, Math.ceil(C.n / 2));
+    const items = shuffle(fp.slice(0, nf).concat(shuffle(animals().concat(shuffle(shapes()).slice(0, 4))).slice(0, C.n - nf)));
     const gone = rnd(C.n), cols = Math.min(C.n, 3);
     hud('잘 보고 기억해요!', round + ' / ' + rounds);
     stage.innerHTML = `<div class="grid" style="--cols:${cols}">` + items.map(o => `<div class="pick">${pic(o)}</div>`).join('') + '</div>';
@@ -657,9 +690,9 @@ function missing(){
       const rest = items.filter((_, i) => i !== gone);
       const shown = C.move ? shuffle(rest.slice()) : items.map((o, i) => i === gone ? null : o);
       const opts = shuffle([items[gone]].concat(shuffle(rest.slice()).slice(0, C.ch - 1)));
-      hud('무엇이 없어졌을까요?', round + ' / ' + rounds);
+      hud(items[gone].m ? '누가 숨었을까요?' : '무엇이 없어졌을까요?', round + ' / ' + rounds);
       stage.innerHTML = `<div class="grid" style="--cols:${cols}">` + shown.map(o => o ? `<div class="pick">${pic(o)}</div>` : '<div class="pick empty">?</div>').join('') + '</div>'
-        + `<p class="turn" style="margin:14px 0 8px">없어진 것을 눌러요</p><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${pic(o)}</button>`).join('') + '</div>';
+        + `<p class="turn" style="margin:14px 0 8px">없어진 것을 눌러요</p><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${esc(o.n)}">${pic(o)}</button>`).join('') + '</div>';
       say('무엇이 없어졌을까요?');
       let busy = false;
       stage.onclick = e => {
@@ -679,20 +712,21 @@ function pattern(){
   quiz(rounds, (round, next, miss) => {
     const unit = U[rnd(U.length)], kinds = Math.max(...unit) + 1;
     const ks = shuffle(KEYS.slice()), cs = shuffle([...CO.keys()]);
-    const el = Array.from({length:kinds}, (_, i) => make(ks[i], cs[i]));
+    const fp = shuffle(famPool()), useF = fp.length >= kinds && Math.random() < .5;
+    const el = useF ? fp.slice(0, kinds) : Array.from({length:kinds}, (_, i) => make(ks[i], cs[i]));
     const seq = Array.from({length:C.len}, (_, i) => el[unit[i % unit.length]]);
     const ans = el[unit[C.len % unit.length]];
     const pool = [ans], names = new Set([ans.n]);
-    for (const o of shuffle(el.slice())) if (pool.length < C.ch && !names.has(o.n)) { names.add(o.n); pool.push(o); }
+    for (const o of shuffle(el.slice()).concat(useF ? fp.slice(kinds) : [])) if (pool.length < C.ch && !names.has(o.n)) { names.add(o.n); pool.push(o); }
     while (pool.length < C.ch) { const o = make(ks[kinds + pool.length % 4], cs[(kinds + pool.length) % 8]); if (!names.has(o.n)) { names.add(o.n); pool.push(o); } }
     const opts = shuffle(pool);
     hud('다음에 올 그림은?', round + ' / ' + rounds);
-    stage.innerHTML = `<div class="seq">${seq.map(svg).join('')}<span class="qm">?</span></div><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${svg(o)}</button>`).join('') + '</div>';
+    stage.innerHTML = `<div class="seq">${seq.map(pic).join('')}<span class="qm">?</span></div><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${esc(o.n)}">${pic(o)}</button>`).join('') + '</div>';
     say('다음에 올 그림은 뭘까요?');
     let busy = false;
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
-      if (opts[+b.dataset.i].n === ans.n) { busy = true; b.classList.add('good'); stage.querySelector('.qm').outerHTML = svg(ans); say('맞아요! ' + ans.n); later(next, 1200); }
+      if (opts[+b.dataset.i].n === ans.n) { busy = true; b.classList.add('good'); stage.querySelector('.qm').outerHTML = pic(ans); say('맞아요! ' + ans.n); later(next, 1200); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('처음부터 다시 따라가 봐요'); }
     };
   }, wrong => winShow(praise('규칙을 다 찾았어요!'), stars3(wrong, 1, 3), rounds + '문제를 모두 풀었어요.'));
@@ -704,12 +738,12 @@ function size(){
   const n = {1:3, 2:4, 3:5}[age], rounds = 4;
   quiz(rounds, (round, next, miss) => {
     const big1 = age === 3 && round % 2 === 0;
-    const all = animals().concat(shapes()), t = all[rnd(all.length)];
+    const fp = famPool(), all = animals().concat(shapes()), t = fp.length && Math.random() < .4 ? fp[rnd(fp.length)] : all[rnd(all.length)];
     const order = big1 ? SZ[n].slice().reverse() : SZ[n];
     const cells = shuffle(SZ[n].map(s => ({s})));
     let k = 0, busy = false;
     hud(big1 ? '큰 것부터 차례로 눌러요' : '작은 것부터 차례로 눌러요', round + ' / ' + rounds);
-    stage.innerHTML = `<div class="grid" style="--cols:${Math.min(n, 3)}">` + cells.map((c, i) => `<button class="pick" data-i="${i}" aria-label="${t.n}"><span style="display:grid;place-items:center;width:${Math.round(c.s * 92)}%">${pic(t)}</span></button>`).join('') + '</div>';
+    stage.innerHTML = `<div class="grid" style="--cols:${Math.min(n, 3)}">` + cells.map((c, i) => `<button class="pick" data-i="${i}" aria-label="${esc(t.n)}"><span style="display:grid;place-items:center;width:${Math.round(c.s * 92)}%">${pic(t)}</span></button>`).join('') + '</div>';
     say(big1 ? '큰 것부터 눌러요' : '작은 것부터 눌러요');
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy || b.classList.contains('got')) return;
@@ -757,7 +791,7 @@ function maze(){
     for (let c = 0; c < N * N; c++) { const r = Math.floor(c / N), q = c % N, x = q * 10, y = r * 10;
       if (q < N - 1 && E[c]) lines += `M${x + 10} ${y}V${y + 10}`;
       if (r < N - 1 && S[c]) lines += `M${x} ${y + 10}H${x + 10}`; }
-    const fam = famWithPhoto(), walker = fam.length ? fam[rnd(fam.length)] : null, goalM = fam.length > 1 ? shuffle(fam.filter(m => m !== walker))[0] : null;
+    const fam = famPool().map(o => o.m), walker = fam.length ? fam[rnd(fam.length)] : null, goalM = fam.length > 1 ? shuffle(fam.filter(m => m !== walker))[0] : null;
     const line = walker ? josa(walker.name, '을', '를') + ' ' + (goalM ? goalM.name + '에게' : '별까지') + ' 데려가요' : '병아리를 별까지 데려가요';
     hud(line, round + ' / ' + rounds);
     stage.innerHTML = `<div class="maze"><svg viewBox="-2 -2 ${W + 4} ${W + 4}" id="mz" role="img" aria-label="미로">
@@ -806,17 +840,20 @@ function scene(a){
 function puzzle(){
   const G = {1:[2, 2], 2:[3, 3], 3:[4, 4]}[age], cols = G[0], rows = G[1], n = cols * rows, rounds = 2;
   let round = 0, moves = 0, minMoves = 0;
+  const fp = famPool(), famRound = fp.length ? 1 + rnd(rounds) : 0;
   function play(){
     round++;
-    const a = AKEYS[rnd(AKEYS.length)];
+    const a = AKEYS[rnd(AKEYS.length)], f = round === famRound ? fp[rnd(fp.length)] : null;
+    const art = () => f ? `<rect width="100" height="100" fill="#fff4c9"/><image href="${f.m.img}" width="100" height="100" preserveAspectRatio="xMidYMid slice"/>` : scene(a);
+    const title = f ? f.n + ' 사진' : AN[a][0] + ' 그림';
     let perm; do { perm = shuffle([...Array(n).keys()]); } while (perm.every((p, i) => p === i));
     { const seen = Array(n).fill(false); for (let i = 0; i < n; i++) if (!seen[i]) { let j = i, len = 0; while (!seen[j]) { seen[j] = true; j = perm[j]; len++; } minMoves += len - 1; } }
     let sel = -1;
-    const piece = p => `<svg viewBox="${p % cols * 100 / cols} ${Math.floor(p / cols) * 100 / rows} ${100 / cols} ${100 / rows}" preserveAspectRatio="none">${scene(a)}</svg>`;
+    const piece = p => `<svg viewBox="${p % cols * 100 / cols} ${Math.floor(p / cols) * 100 / rows} ${100 / cols} ${100 / rows}" preserveAspectRatio="none">${art()}</svg>`;
     const draw = () => { stage.querySelector('.pz').innerHTML = perm.map((p, i) => `<button data-i="${i}" aria-label="조각 ${i + 1}">${piece(p)}</button>`).join(''); };
-    hud(AN[a][0] + ' 그림을 맞춰요', round + ' / ' + rounds);
-    stage.innerHTML = `<div class="thumb"><svg viewBox="0 0 100 100">${scene(a)}</svg></div><div class="pz" style="--cols:${cols}"></div><p class="cnt" style="text-align:center">조각 두 개를 차례로 누르면 자리가 바뀌어요</p>`;
-    draw(); say(AN[a][0] + ' 그림을 맞춰요');
+    hud(josa(title, '을', '를') + ' 맞춰요', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="thumb"><svg viewBox="0 0 100 100">${art()}</svg></div><div class="pz" style="--cols:${cols}"></div><p class="cnt" style="text-align:center">조각 두 개를 차례로 누르면 자리가 바뀌어요</p>`;
+    draw(); say(josa(title, '을', '를') + ' 맞춰요');
     stage.onclick = e => {
       const b = e.target.closest('.pz button'); if (!b) return;
       const i = +b.dataset.i;
@@ -824,7 +861,7 @@ function puzzle(){
       if (sel !== i) { [perm[sel], perm[i]] = [perm[i], perm[sel]]; moves++; tone(700, 90, 'sine'); }
       sel = -1; draw();
       if (perm.every((p, k) => p === k)) {
-        stage.onclick = null; say('완성! ' + AN[a][1]);
+        stage.onclick = null; say(f ? '완성! ' + f.n + '!' : '완성! ' + AN[a][1]);
         later(() => { if (round === rounds) { const r = moves / minMoves; winShow(praise('퍼즐 완성!'), r <= 1.3 ? 3 : r <= 2 ? 2 : 1, rounds + '개 그림을 다 맞췄어요.'); } else play(); }, 1400);
       }
     };
@@ -1125,6 +1162,8 @@ $('famFile').addEventListener('change', async () => {
   else $('famMsg').textContent = (m.name || '가족') + ' 사진을 넣었어요.';
   drawFamily(); drawGames();
 });
+$('famMix').checked = famMix;
+$('famMix').addEventListener('change', () => { famMix = $('famMix').checked; keep('playbox-fammix', famMix); });
 drawFamily();
 $('logo').innerHTML = asvg('chick');
 drawBook(); setSnd();
