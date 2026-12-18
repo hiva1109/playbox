@@ -117,6 +117,28 @@ summary{font:400 17px "Jua",sans-serif;cursor:pointer;min-height:36px;display:fl
 .arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center;margin-top:12px}
 .arrows button{font-size:26px;border-radius:18px;background:#fff;color:#1d2740;box-shadow:0 5px 0 #0002;padding:0}
 @media (prefers-reduced-motion:reduce){.maze .me{transition:none}}
+.thumb{display:block;width:96px;margin:0 auto 10px;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 #0002}
+.thumb svg{display:block;width:100%;height:auto}
+.pz{display:grid;gap:3px;background:#fff;border-radius:18px;padding:6px;max-width:460px;margin:0 auto;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
+.pz button{padding:0;border:0;min-height:0;aspect-ratio:1;background:#fff;border-radius:6px;overflow:hidden}
+.pz svg{width:100%;height:100%;display:block}
+.pz button.sel{outline:5px solid var(--accent);outline-offset:-5px}
+.dots svg{width:100%;max-width:460px;display:block;margin:0 auto;background:#fff;border-radius:22px;touch-action:manipulation}
+.dots text{font:400 6px "Jua",sans-serif;fill:#1d2740;pointer-events:none}
+.bubble{display:inline-block;background:#fff;color:#1d2740;border-radius:24px;padding:8px 22px;font:400 40px "Jua",sans-serif;box-shadow:0 5px 0 #0002;margin-bottom:12px}
+.bins{display:grid;gap:10px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));margin-top:12px}
+.bins button{min-height:120px;border-radius:22px;background:#fff;color:#1d2740;display:grid;place-items:center;padding:8px;box-shadow:0 6px 0 #0002;border:4px solid var(--c,#ccd)}
+.bins button svg{width:58%;height:auto}
+.bins button b{font:400 18px "Jua",sans-serif}
+.bins button.bad{animation:shake .35s}
+.cnt{font:400 18px "Jua",sans-serif;color:var(--soft)}
+.holes{display:grid;gap:12px;grid-template-columns:repeat(3,minmax(0,1fr));max-width:440px;margin:0 auto}
+.hole{aspect-ratio:1;border-radius:50%;padding:0;background:radial-gradient(circle at 50% 62%,#6b4a32 0 38%,#8a6343 39% 52%,#a3e08f 53%);display:grid;place-items:center;overflow:hidden}
+.hole span{width:72%;display:grid;place-items:center;transform:translateY(80%);transition:transform .12s}
+.hole.up span{transform:none}
+.hole span svg{width:100%;height:auto}
+.hole.hit span{animation:pop .3s}
+@media (prefers-reduced-motion:reduce){.hole span{transition:none}}
 @keyframes pop{50%{transform:scale(1.07)}}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 @keyframes grow{from{scale:.2}}
@@ -174,11 +196,12 @@ const AKEYS = Object.keys(AN);
 const CO = [['빨간','#e8443a'],['노란','#f6b51c'],['파란','#2f7fe0'],['주황','#f28a1e'],['보라','#8b5cf6'],['하늘색','#34b6e4'],['분홍','#ec5fa0'],['초록','#2ea85a']];
 const KEYS = Object.keys(SH);
 const GAMES_BY_AGE = {0:['tap','peek','balloon','together'],
-  1:['memory','find','count','shadow','size','pattern','missing','maze','simon','together'],
-  2:['memory','find','count','shadow','size','pattern','missing','maze','simon','together'],
-  3:['memory','find','count','shadow','size','pattern','missing','maze','simon']};
+  1:['memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
+  2:['memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
+  3:['memory','find','count','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon']};
 const GNAME = {tap:'톡톡 놀이',peek:'까꿍',balloon:'풍선 터뜨리기',together:'둘이 같이',memory:'짝꿍 찾기',find:'어디 있을까',count:'몇 개일까',simon:'따라 하기',
-  shadow:'그림자 찾기',size:'크기 순서',pattern:'다음은 뭘까',missing:'없어진 것',maze:'길 찾기'};
+  shadow:'그림자 찾기',size:'크기 순서',pattern:'다음은 뭘까',missing:'없어진 것',maze:'길 찾기',
+  puzzle:'퍼즐',dots:'점 잇기',sound:'동물 소리',sort:'나눠 담기',mole:'빨리 잡기'};
 const AGE = {
   memory:{2:{pairs:6,cols:4,peek:0,similar:false},3:{pairs:8,cols:4,peek:2500,similar:true}},
   find:{2:{n:4,tricky:1,read:false,cols:2},3:{n:6,tricky:2,read:true,cols:3}},
@@ -663,7 +686,185 @@ function maze(){
 }
 addEventListener('keydown', e => keyHandler && keyHandler(e));
 
-const GAMES = {tap, peek, balloon, together, memory, find, count, simon, shadow, missing, pattern, size, maze};
+/* ===== 퍼즐: 조각 두 개를 차례로 누르면 자리가 바뀐다 ===== */
+function scene(a){
+  /* 조각끼리 똑같이 생기면 눈으로 맞춰도 완성이 안 된다 — 하늘 색이 위아래로 변하고 무지개가 가로지르게 해서 조각마다 다르게 */
+  const arcs = ['#e8443a', '#f28a1e', '#f6b51c', '#2ea85a', '#34b6e4', '#2f7fe0', '#8b5cf6']
+    .map((c, i) => `<circle cx="50" cy="112" r="${96 - i * 7}" fill="none" stroke="${c}" stroke-width="7"/>`).join('');
+  return `<defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7cc8ff"/><stop offset="1" stop-color="#fff1b8"/></linearGradient></defs>
+    <rect width="100" height="100" fill="url(#sky)"/>${arcs}<circle cx="86" cy="13" r="8" fill="#ffd23f"/><circle cx="16" cy="14" r="6" fill="#fff"/><circle cx="23" cy="12" r="7" fill="#fff"/>
+    <path d="M0 80q25-12 50 0t50 0v20H0z" fill="#7dcf6e"/><circle cx="10" cy="90" r="4" fill="#ec5fa0"/><circle cx="90" cy="92" r="4" fill="#f6b51c"/><circle cx="32" cy="94" r="3" fill="#fff"/><circle cx="70" cy="95" r="3" fill="#8b5cf6"/>
+    <svg x="18" y="22" width="64" height="64" viewBox="0 0 100 100">${AN[a][2]}</svg>`;
+}
+function puzzle(){
+  const G = {1:[2, 2], 2:[3, 3], 3:[4, 4]}[age], cols = G[0], rows = G[1], n = cols * rows, rounds = 2;
+  let round = 0, moves = 0, minMoves = 0;
+  function play(){
+    round++;
+    const a = AKEYS[rnd(AKEYS.length)];
+    let perm; do { perm = shuffle([...Array(n).keys()]); } while (perm.every((p, i) => p === i));
+    { const seen = Array(n).fill(false); for (let i = 0; i < n; i++) if (!seen[i]) { let j = i, len = 0; while (!seen[j]) { seen[j] = true; j = perm[j]; len++; } minMoves += len - 1; } }
+    let sel = -1;
+    const piece = p => `<svg viewBox="${p % cols * 100 / cols} ${Math.floor(p / cols) * 100 / rows} ${100 / cols} ${100 / rows}" preserveAspectRatio="none">${scene(a)}</svg>`;
+    const draw = () => { stage.querySelector('.pz').innerHTML = perm.map((p, i) => `<button data-i="${i}" aria-label="조각 ${i + 1}">${piece(p)}</button>`).join(''); };
+    hud(AN[a][0] + ' 그림을 맞춰요', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="thumb"><svg viewBox="0 0 100 100">${scene(a)}</svg></div><div class="pz" style="--cols:${cols}"></div><p class="cnt" style="text-align:center">조각 두 개를 차례로 누르면 자리가 바뀌어요</p>`;
+    draw(); say(AN[a][0] + ' 그림을 맞춰요');
+    stage.onclick = e => {
+      const b = e.target.closest('.pz button'); if (!b) return;
+      const i = +b.dataset.i;
+      if (sel < 0) { sel = i; b.classList.add('sel'); tone(500, 80, 'sine'); return; }
+      if (sel !== i) { [perm[sel], perm[i]] = [perm[i], perm[sel]]; moves++; tone(700, 90, 'sine'); }
+      sel = -1; draw();
+      if (perm.every((p, k) => p === k)) {
+        stage.onclick = null; say('완성! ' + AN[a][1]);
+        later(() => { if (round === rounds) { const r = moves / minMoves; winShow(praise('퍼즐 완성!'), r <= 1.3 ? 3 : r <= 2 ? 2 : 1, rounds + '개 그림을 다 맞췄어요.'); } else play(); }, 1400);
+      }
+    };
+  }
+  play();
+}
+
+/* ===== 점 잇기: 숫자 차례로 점을 누르면 그림이 나온다 ===== */
+const DOTS = (() => {
+  const star = [], heart = [];
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 17 : 40; star.push([50 + r * Math.cos(a), 54 + r * Math.sin(a)]); }
+  for (let i = 0; i < 12; i++) { const t = Math.PI + i * 2 * Math.PI / 12; heart.push([50 + 2.6 * 16 * Math.sin(t) ** 3, 48 - 2.6 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))]); }
+  return {
+    세모:{p:[[50, 15], [88, 85], [12, 85]], c:'#f28a1e'}, 연:{p:[[50, 10], [82, 48], [50, 90], [18, 48]], c:'#34b6e4'},
+    집:{p:[[20, 88], [20, 48], [50, 18], [80, 48], [80, 88]], c:'#e8443a'},
+    물고기:{p:[[10, 50], [28, 32], [55, 27], [74, 40], [90, 26], [90, 74], [74, 60], [55, 73], [28, 68]], c:'#2f7fe0'},
+    별:{p:star, c:'#f6b51c'}, 하트:{p:heart, c:'#ec5fa0'}
+  };
+})();
+function dots(){
+  const SET = {1:['세모', '연', '집'], 2:['집', '물고기', '별'], 3:['별', '물고기', '하트']}[age];
+  const stepBy = age === 3 ? 2 : 1, rounds = 3, names = shuffle(SET.slice());
+  let round = 0, wrong = 0;
+  function play(){
+    const nm = names[round++], D = DOTS[nm], P = D.p;
+    let k = 0;
+    const lab = i => (i + 1) * stepBy;
+    hud(stepBy === 2 ? '2, 4, 6… 차례로 이어요' : '1, 2, 3… 차례로 이어요', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="dots"><svg viewBox="0 0 100 100" id="dz"><polygon id="fillp" points="" fill="none"/><polyline id="ln" points="" fill="none" stroke="${D.c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+      P.map((p, i) => `<g data-k="${i}"><circle cx="${p[0]}" cy="${p[1]}" r="7" fill="transparent"/><circle class="dt" cx="${p[0]}" cy="${p[1]}" r="2.6" fill="#1d2740"/><text x="${p[0] + 3.4}" y="${p[1] - 3}">${lab(i)}</text></g>`).join('') + '</svg></div>';
+    say(lab(0) + '부터 이어요');
+    stage.onclick = e => {
+      const g = e.target.closest('[data-k]'); if (!g) return;
+      const i = +g.dataset.k;
+      if (i !== k) { wrong++; g.querySelector('.dt').setAttribute('fill', '#e8443a'); later(() => g.querySelector('.dt').setAttribute('fill', '#1d2740'), 400); tone(180, 120, 'square'); say(lab(k) + '을 찾아요'); return; }
+      g.querySelector('.dt').setAttribute('fill', D.c); tone(400 + k * 40, 100, 'sine');
+      k++;
+      $('ln').setAttribute('points', P.slice(0, k).map(p => p.join(',')).join(' '));
+      if (k === P.length) {
+        stage.onclick = null;
+        $('ln').setAttribute('points', P.concat([P[0]]).map(p => p.join(',')).join(' '));
+        $('fillp').setAttribute('points', P.map(p => p.join(',')).join(' ')); $('fillp').setAttribute('fill', D.c + '88');
+        say(josa(nm, '이', '가') + ' 됐어요!');
+        later(() => round === rounds ? winShow(praise('점 잇기 성공!'), stars3(wrong, 1, 4), '그림 ' + rounds + '개를 다 그렸어요.') : play(), 1500);
+      }
+    };
+  }
+  play();
+}
+
+/* ===== 동물 소리: 울음소리를 듣고 누구인지 고른다 ===== */
+function animalSound(){
+  const n = age === 1 ? 3 : 4, rounds = 5;
+  let last = '';
+  quiz(rounds, (round, next, miss) => {
+    let t; do { t = AKEYS[rnd(AKEYS.length)]; } while (t === last); last = t;
+    const opts = shuffle([t].concat(shuffle(AKEYS.filter(a => a !== t)).slice(0, n - 1)));
+    hud('누구의 소리일까요?', round + ' / ' + rounds);
+    stage.innerHTML = `<div style="text-align:center"><span class="bubble">${AN[t][1]}!</span></div><div class="grid" style="--cols:${n === 3 ? 3 : 2}">` +
+      opts.map((a, i) => `<button class="pick" data-i="${i}" aria-label="${AN[a][0]}">${asvg(a)}</button>`).join('') + '</div><div class="center"><button id="hear">다시 듣기</button></div>';
+    const q = AN[t][1] + '! ' + AN[t][1] + '! 누구일까요?';
+    say(q); $('hear').onclick = () => say(q);
+    let busy = false;
+    stage.onclick = e => {
+      const b = e.target.closest('.pick'); if (!b || busy) return;
+      const a = opts[+b.dataset.i];
+      if (a === t) { busy = true; b.classList.add('good'); say('맞아요! ' + AN[t][0]); later(next, 1100); }
+      else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say(AN[a][0] + '는 ' + AN[a][1] + '. 다시 들어 봐요'); }
+    };
+  }, wrong => winShow(praise('귀가 밝아요!'), stars3(wrong, 0, 2), rounds + '문제를 모두 맞혔어요.'));
+}
+
+/* ===== 나눠 담기: 하나씩 나오는 그림을 알맞은 바구니에 ===== */
+function sort(){
+  const total = 8;
+  const byShape = age === 3;
+  const bins = byShape ? ['circle', 'tri', 'square'].map(k => ({k, label:SH[k][0], c:'#8a94ad'}))
+    : (age === 1 ? [0, 2] : [0, 1, 2]).map(ci => ({ci, label:CO[ci][0] + ' 것', c:CO[ci][1]}));
+  let done = 0, wrong = 0, cur = null, busy = false;
+  const counts = bins.map(() => 0);
+  function binHtml(b, i){
+    const inner = byShape ? `<svg viewBox="0 0 100 100" fill="none" stroke="#8a94ad" stroke-width="7">${SH[b.k][1]}</svg>` : `<svg viewBox="0 0 100 100"><path d="M14 40h72l-9 46H23z" fill="${b.c}"/><path d="M14 40q36-30 72 0" stroke="${b.c}" stroke-width="6" fill="none"/></svg>`;
+    return `<button data-b="${i}" style="--c:${b.c}">${inner}<b>${b.label}</b><span class="cnt">${counts[i]}개</span></button>`;
+  }
+  function next(){
+    if (done === total) { winShow(praise('정리 대장!'), stars3(wrong, 0, 3), total + '개를 다 나눠 담았어요.'); return; }
+    busy = false;
+    const bi = rnd(bins.length);
+    cur = byShape ? {bi, it:make(bins[bi].k, rnd(8))} : {bi, it:make(KEYS[rnd(8)], bins[bi].ci)};
+    hud(byShape ? '모양으로 나눠요 (색은 상관없어요)' : '색으로 나눠요', (done + 1) + ' / ' + total);
+    stage.innerHTML = `<div class="objs" style="min-height:120px">${svg(cur.it)}</div><p class="turn" style="margin:0">${josa(cur.it.n, '은', '는')} 어디로?</p><div class="bins" style="--cols:${bins.length}">${bins.map(binHtml).join('')}</div>`;
+    stage.querySelector('.objs svg').style.width = 'clamp(70px,22vw,110px)';
+    say(josa(cur.it.n, '은', '는') + ' 어디로 갈까요?');
+  }
+  stage.onclick = e => {
+    const b = e.target.closest('[data-b]'); if (!b || busy || !cur) return;
+    const i = +b.dataset.b;
+    if (i === cur.bi) { busy = true; counts[i]++; done++; tone(600, 100, 'sine'); say('딩동!'); b.querySelector('.cnt').textContent = counts[i] + '개'; later(next, 700); }
+    else { wrong++; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say(byShape ? '모양을 봐요' : '색을 봐요'); }
+  };
+  next();
+}
+
+/* ===== 빨리 잡기: 구멍에서 나오는 그림 중 정답만 톡! ===== */
+function mole(){
+  const C = {1:{stay:1700, gap:1000, two:false}, 2:{stay:1250, gap:800, two:false}, 3:{stay:900, gap:650, two:true}}[age];
+  const SEC = 30;
+  let rule, isTarget, sayRule;
+  if (age === 1) { const a = AKEYS[rnd(AKEYS.length)]; rule = josa(AN[a][0], '만', '만') + ' 잡아요!'; isTarget = o => o.a === a; sayRule = AN[a][0] + '만 잡아요'; }
+  else { const ci = rnd(8); rule = CO[ci][0] + ' 것만 잡아요!'; isTarget = o => !o.a && o.ci === ci; sayRule = CO[ci][0] + ' 것만 잡아요';
+    var tci = ci; }
+  let hits = 0, misses = 0, shown = 0, left = SEC, on = true;
+  stage.innerHTML = '<div class="holes">' + Array.from({length:9}, (_, i) => `<button class="hole" data-h="${i}" aria-label="구멍 ${i + 1}"><span></span></button>`).join('') + '</div><div class="center"><button id="go">시작</button></div>';
+  const holes = [...stage.querySelectorAll('.hole')], cur = Array(9).fill(null);
+  hud(rule, '');
+  function make1(){
+    if (age === 1) { const tgt = Math.random() < .5; const a = tgt ? AKEYS.find(x => isTarget({a:x})) : shuffle(AKEYS.filter(x => !isTarget({a:x})))[0]; return {a}; }
+    const tgt = Math.random() < .5;
+    const ci = tgt ? tci : (tci + 1 + rnd(7)) % 8;
+    return make(KEYS[rnd(8)], ci);
+  }
+  function pop1(){
+    const free = holes.map((_, i) => i).filter(i => !cur[i]); if (!free.length) return;
+    const i = free[rnd(free.length)], o = make1();
+    cur[i] = o; if (isTarget(o)) shown++;
+    holes[i].querySelector('span').innerHTML = pic(o); holes[i].classList.add('up'); holes[i].classList.remove('hit');
+    later(() => { if (cur[i] === o) { cur[i] = null; holes[i].classList.remove('up'); } }, C.stay);
+  }
+  function loop(){ if (!on) return; pop1(); if (C.two && Math.random() < .4) pop1(); later(loop, C.gap); }
+  function tick(){ if (!on) return; left--; hud(rule, '남은 시간 ' + left + '초 · ' + hits + '개'); if (left <= 0) end(); else later(tick, 1000); }
+  function end(){
+    on = false; holes.forEach(h => h.classList.remove('up'));
+    const score = hits - misses, ratio = shown ? hits / shown : 0;
+    winShow(praise('잘 잡았어요!'), ratio >= .8 && misses <= 2 ? 3 : ratio >= .5 ? 2 : 1, '정답 ' + hits + '개를 잡았어요' + (misses ? ' (틀린 것 ' + misses + '번)' : '') + '.');
+  }
+  $('go').onclick = () => { $('go').closest('.center').remove(); say(sayRule); tone(1, 10); hud(rule, '남은 시간 ' + left + '초 · 0개'); later(loop, 900); later(tick, 1000); };
+  stage.onclick = e => {
+    const h = e.target.closest('.hole'); if (!h || !on) return;
+    const i = +h.dataset.h, o = cur[i]; if (!o) return;
+    cur[i] = null;
+    if (isTarget(o)) { hits++; h.classList.add('hit'); popSound(); hud(rule, '남은 시간 ' + left + '초 · ' + hits + '개'); }
+    else { misses++; tone(200, 120, 'square'); }
+    later(() => h.classList.remove('up'), 150);
+  };
+}
+
+const GAMES = {tap, peek, balloon, together, memory, find, count, simon, shadow, missing, pattern, size, maze, puzzle, dots, sound:animalSound, sort, mole};
 const TIPS = {
   tap:'아무 데나 누르면 동물이 나와요. 틀리는 일이 없어요. 12번마다 스티커!',
   peek:'커튼을 누르면 까꿍! 한 번 더 누르면 다시 숨어요.',
@@ -677,7 +878,12 @@ const TIPS = {
   size:{1:'3개를 작은 것부터.',2:'4개를 작은 것부터.',3:'5개, 판마다 작은 것부터·큰 것부터가 바뀌어요.'},
   pattern:{1:'두 개가 번갈아 나와요.',2:'세 개짜리 규칙이에요.',3:'네 개짜리 규칙, 고를 것도 4개예요.'},
   missing:{1:'3개를 4초 보여 줘요.',2:'4개를 3.5초 보여 줘요.',3:'6개를 3초 보여 주고, 남은 것의 자리도 섞여요.'},
-  maze:{1:'4×4 미로예요. 화살표나 옆 칸을 눌러 움직여요.',2:'6×6 미로예요.',3:'8×8 미로예요. 적게 움직일수록 별이 많아요.'}
+  maze:{1:'4×4 미로예요. 화살표나 옆 칸을 눌러 움직여요.',2:'6×6 미로예요.',3:'8×8 미로예요. 적게 움직일수록 별이 많아요.'},
+  puzzle:{1:'4조각 퍼즐. 조각 두 개를 차례로 누르면 자리가 바뀌어요.',2:'9조각 퍼즐이에요.',3:'16조각 퍼즐이에요. 적게 바꿀수록 별이 많아요.'},
+  dots:{1:'3~5개 점을 이어요.',2:'10개까지 점을 이어요.',3:'2, 4, 6… 두 칸씩 세며 이어요.'},
+  sound:{1:'울음소리를 듣고 3마리 중에서 골라요.',2:'4마리 중에서 골라요.',3:''},
+  sort:{1:'빨간 것과 파란 것을 나눠요.',2:'빨강·노랑·파랑 세 바구니예요.',3:'색은 섞여 있어요. 모양으로만 나눠요.'},
+  mole:{1:'30초 동안 정해진 동물만 잡아요. 천천히 나와요.',2:'정해진 색만 잡아요.',3:'빨리, 두 개씩 나올 때도 있어요.'}
 };
 function drawGames(){
   const row = $('gameRow');

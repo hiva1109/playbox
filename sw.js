@@ -1,6 +1,6 @@
 // 오프라인 저장: 한 번 열면 인터넷 없이도 다시 열린다.
 // 새 판을 올릴 때는 VERSION 을 바꾼다 — 그래야 기기가 새 파일로 갈아 끼운다.
-const VERSION = 'playbox-2026-12-18-2';
+const VERSION = 'playbox-2026-12-18-3';
 const FILES = ['./', './index.html', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/maskable-512.png', './icons/apple-touch-icon.png'];
 
