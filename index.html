@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>아이 놀이 상자</title>
 <meta name="claude:search" content="아기부터 초등 저학년까지 함께 노는 놀이 상자입니다. 아기는 화면을 톡톡 누르면 동물이 나오고 까꿍과 풍선 터뜨리기를 하며, 큰 아이는 짝꿍 찾기·그림 찾기·수 세기·순서 기억하기를 실력에 맞춰 합니다. 두 아이가 번갈아 하며 함께 별을 모으는 놀이와 스티커 모음이 있습니다. 하늘색 바탕에 알록달록한 동물과 모양 그림이 나옵니다. 유아 학습 놀이, 기억력 게임이라고도 부릅니다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#bfe8ff">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="놀이 상자">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
@@ -491,6 +498,11 @@ drawBook();
 window.claude?.hot?.snapshot?.(() => ({age, game, sound}));
 const boot = d => { if (d && d.age !== undefined && GAMES_BY_AGE[d.age]) age = d.age; if (d && d.game) game = d.game; if (d && d.sound === false) sound = false; start(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+<script>
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1')) {
+  addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} });
 }
 </script>
 </body>
