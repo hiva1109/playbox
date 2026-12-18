@@ -139,15 +139,17 @@ button.primary{background:var(--accent);color:#fff}
 .arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center;margin-top:12px}
 .arrows button{font-size:26px;border-radius:18px;background:#fff;color:#1d2740;box-shadow:0 5px 0 #0002;padding:0}
 @media (prefers-reduced-motion:reduce){.maze .me{transition:none}}
-.fam{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin:6px 0}
+.fam{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));margin:6px 0}
 .mem{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border-radius:18px;padding:10px 8px;color:#1d2740}
 .mem .ph{width:76px;height:76px;min-height:0;border-radius:50%;padding:0;background:#eef3fb;display:grid;place-items:center;font:400 14px/1.2 "Jua",sans-serif;color:#4b5a7a}
 .mem .ph svg{width:100%;height:100%}
 .mem input{width:100%;font:16px "Gowun Dodum",sans-serif;text-align:center;padding:6px;border-radius:10px;border:2px solid #0001;background:#f7f9fd;color:#1d2740}
 .mem .x{min-height:32px;padding:0 10px;font-size:14px;background:#f1f3f8;color:#4b5a7a}
 .mem .x.sure{background:var(--accent);color:#fff}
+.vo{display:flex;gap:4px;width:100%}.vo button{flex:1;min-height:36px;padding:0 6px;font-size:14px;border-radius:12px;background:#eef3fb;color:#1d2740;box-shadow:none}
+.vo button.has{background:#d9f5df}.vo button.rec{background:var(--accent);color:#fff}.vo .re{flex:none;width:36px;padding:0}
 .famadd{flex-wrap:wrap}.famadd button{min-height:40px;font-size:16px;padding:0 12px}
-.tog{display:flex;gap:8px;align-items:flex-start;font:400 17px/1.35 "Jua",sans-serif;color:#1d2740;margin:4px 0 6px}.tog input{width:22px;height:22px;flex:none;margin-top:1px}.tog small{display:block;font:13px/1.4 "Gowun Dodum",sans-serif;color:#4b5a7a}
+.tog{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;font:400 17px/1.35 "Jua",sans-serif;color:#1d2740;margin:4px 0 6px}.tog input{width:22px;height:22px;flex:none;margin-top:1px}.tog small{flex-basis:100%;padding-left:30px;font:13px/1.4 "Gowun Dodum",sans-serif;color:#4b5a7a}
 #cheer{display:flex;align-items:center;justify-content:center;gap:8px;margin:2px 0 0;font:400 19px "Jua",sans-serif;color:#1d2740}#cheer:empty{display:none}#cheer svg{width:46px;height:46px;flex:none}
 .pad{display:grid;place-items:center}.pad svg{width:70%;height:auto;pointer-events:none}
 .pick.face{background:#fff4c9}.pick.face svg{width:88%}
@@ -199,8 +201,9 @@ button.primary{background:var(--accent);color:#fff}
   </div>
   <div id="book"><h2>모은 스티커</h2><div class="stk" id="stk"></div></div>
   <div class="tiles" id="gameRow"></div>
-  <details id="fam"><summary>우리 가족 사진 넣기 (가족 찾기·미로·까꿍에 나와요)</summary>
-    <p class="cnt">사진은 이 기기에만 저장되고, 어디로도 보내지 않아요. 얼굴이 가운데 오는 사진이 좋아요.</p>
+  <details id="fam"><summary>우리 가족 사진·목소리 넣기 (여러 놀이에 나와요)</summary>
+    <p class="cnt">사진과 목소리는 이 기기에만 저장되고, 어디로도 보내지 않아요. 얼굴이 가운데 오는 사진이 좋아요.<br>
+    🎤 <b>목소리 녹음</b>: 「칭찬」은 놀이를 마치면(예: 우리 ○○ 최고! 잘했어!), 「부르기」는 까꿍·가족 찾기에서(예: 까꿍! 할머니야~) 나와요. 한 번에 5초까지.</p>
     <label class="tog"><input type="checkbox" id="famMix"> 여러 놀이에 가족 얼굴 섞기 <small>(짝꿍·어디 있을까·몇 개·없어진 것·다음은 뭘까·크기·퍼즐·따라 하기·톡톡·까꿍·길 찾기·둘이 같이)</small></label>
     <div class="fam" id="famList"></div>
     <p class="cnt" id="famMsg" role="status"></p>
@@ -321,10 +324,11 @@ function winShow(title, stars, msg){
   const s = giveSticker();
   $('wt').textContent = title; $('stars').textContent = stars ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '';
   $('got').innerHTML = stickerSvg(s); $('msg').textContent = msg + ' 스티커를 하나 받았어요!';
-  { const fp = famPool(), f = fp.length ? fp[rnd(fp.length)] : null; $('cheer').innerHTML = f ? face(f.m) + '<span>' + esc(josa(f.n, '도', '도')) + ' 박수 짝짝!</span>' : ''; }
+  const f = cheerer() || (fp0 => fp0.length ? fp0[rnd(fp0.length)] : null)(famPool());
+  { $('cheer').innerHTML = f ? face(f.m) + '<span>' + esc(josa(f.n, '도', '도')) + ' 박수 짝짝!</span>' : ''; }
   const fx = $('fx'); fx.innerHTML = '';
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) for (let i = 0; i < 28; i++) fx.insertAdjacentHTML('beforeend', `<i style="left:${rnd(100)}%;background:${CO[i % 8][1]};animation-delay:${rnd(500)}ms"></i>`);
-  $('win').classList.add('show'); say(title); try { $('again').focus({preventScroll:true}); } catch (e) {}
+  $('win').classList.add('show'); if (!(f && hasVoice(f.m, 'cheer') && playVoiceKey(f.m.id + ':cheer'))) say(title); try { $('again').focus({preventScroll:true}); } catch (e) {}
 }
 
 /* ===== 우리 가족: 사진은 이 기기(localStorage)에만 둔다 ===== */
@@ -358,17 +362,71 @@ function toFace(file){
 function famSave(){ try { localStorage.setItem('playbox-family', JSON.stringify(family)); return true; } catch (e) { return false; } }
 const FAM_PRESET = ['할아버지', '할머니', '엄마', '아빠', '이모', '삼촌', '고모', '형', '누나', '언니', '오빠', '동생', '직접 쓰기'];
 function drawFamily(){
-  $('famList').innerHTML = family.map(m => `<div class="mem" data-id="${m.id}"><button class="ph" data-act="photo" aria-label="${esc(m.name || '가족')} 사진 고르기">${m.img ? face(m) : '사진<br>고르기'}</button><input data-act="name" value="${esc(m.name)}" maxlength="8" placeholder="이름" aria-label="이름"><button class="x" data-act="del">지우기</button></div>`).join('');
+  $('famList').innerHTML = family.map(m => `<div class="mem" data-id="${m.id}"><button class="ph" data-act="photo" aria-label="${esc(m.name || '가족')} 사진 고르기">${m.img ? face(m) : '사진<br>고르기'}</button><input data-act="name" value="${esc(m.name)}" maxlength="8" placeholder="이름" aria-label="이름">`
+    + Object.keys(VSLOT).map(s => hasVoice(m, s)
+        ? `<div class="vo"><button class="has" data-act="play" data-slot="${s}" aria-label="${VSLOT[s]} 목소리 듣기">▶ ${VSLOT[s]}</button><button class="re" data-act="rec" data-slot="${s}" aria-label="${VSLOT[s]} 다시 녹음">↺</button></div>`
+        : `<div class="vo"><button data-act="rec" data-slot="${s}">🎤 ${VSLOT[s]} 녹음</button></div>`).join('')
+    + `<button class="x" data-act="del">지우기</button></div>`).join('');
   $('famAdd').innerHTML = FAM_PRESET.map(n => `<button data-add="${n}">+ ${n}</button>`).join('');
 }
 let famPending = null;
+
+/* ===== 가족 목소리: 녹음은 이 기기 IndexedDB 에만 (localStorage 는 소리를 담기엔 작다) ===== */
+const VSLOT = {cheer:'칭찬', call:'부르기'};
+const VDB = (() => {
+  let p = null;
+  const open = () => p || (p = new Promise((ok, no) => { const r = indexedDB.open('playbox-voice', 1); r.onupgradeneeded = () => r.result.createObjectStore('v'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+  const run = (mode, f) => open().then(db => new Promise((ok, no) => { const tx = db.transaction('v', mode), q = f(tx.objectStore('v')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }));
+  return {get:k => run('readonly', s => s.get(k)), put:(k, v) => run('readwrite', s => s.put(v, k)), del:k => run('readwrite', s => s.delete(k)), keys:() => run('readonly', s => s.getAllKeys())};
+})();
+const voiceURL = {};
+let curAudio = null, rec = null;
+const hasVoice = (m, slot) => !!(m && voiceURL[m.id + ':' + slot]);
+function playVoiceKey(k){
+  const u = voiceURL[k]; if (!u || !sound) return false;
+  try { speechSynthesis.cancel(); } catch (e) {}
+  try { if (curAudio) curAudio.pause(); curAudio = new Audio(u); const pr = curAudio.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { return false; }
+  return true;
+}
+/* 녹음이 있으면 가족 목소리를, 없으면 기계 목소리를 */
+const voiceOr = (m, slot, text) => { if (!(m && playVoiceKey(m.id + ':' + slot))) say(text); };
+/* 칭찬 목소리를 녹음한 가족 중 한 명 (놀이에 가족 섞기가 켜져 있을 때만) */
+function cheerer(){ const fp = famPool(), w = fp.filter(o => hasVoice(o.m, 'cheer')); return w.length ? w[rnd(w.length)] : null; }
+async function voiceLoad(){
+  try { for (const k of await VDB.keys()) { const b = await VDB.get(k); if (b) voiceURL[k] = URL.createObjectURL(b); } } catch (e) {}
+  drawFamily();
+}
+async function voiceDel(id){ for (const s of Object.keys(VSLOT)) { const k = id + ':' + s; if (voiceURL[k]) { URL.revokeObjectURL(voiceURL[k]); delete voiceURL[k]; } try { await VDB.del(k); } catch (e) {} } }
+async function voiceRec(m, slot, btn){
+  if (rec) { if (rec.state === 'recording') rec.stop(); return; }
+  const msg = s => { $('famMsg').textContent = s; };
+  if (!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) || !window.MediaRecorder) { msg('이 화면에서는 녹음을 쓸 수 없어요. 폰의 크롬·사파리에서 공개 주소로 열어 주세요.'); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch (e) { msg(e && e.name === 'NotAllowedError' ? '마이크 사용을 허락해 주세요. (주소창 옆 자물쇠 → 마이크 → 허용)' : '녹음을 시작할 수 없어요. 폰의 크롬·사파리에서 공개 주소로 열어 주세요.'); return; }
+  const mt = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg'].find(x => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || '';
+  let r; try { r = new MediaRecorder(stream, mt ? {mimeType:mt} : undefined); } catch (e) { stream.getTracks().forEach(x => x.stop()); msg('이 기기에서는 녹음을 쓸 수 없어요.'); return; }
+  const chunks = [], k = m.id + ':' + slot; let left = 5, tm = null;
+  r.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  r.onstop = async () => {
+    clearInterval(tm); stream.getTracks().forEach(x => x.stop()); rec = null;
+    const blob = new Blob(chunks, {type:r.mimeType || mt || 'audio/webm'});
+    if (blob.size < 600) { msg('너무 짧아요. 다시 녹음해 주세요.'); drawFamily(); return; }
+    try { await VDB.put(k, blob); } catch (e) { msg('저장할 수 없어요. 저장 공간을 확인해 주세요.'); drawFamily(); return; }
+    if (voiceURL[k]) URL.revokeObjectURL(voiceURL[k]);
+    voiceURL[k] = URL.createObjectURL(blob);
+    msg((m.name || '가족') + ' ' + VSLOT[slot] + ' 목소리를 넣었어요. 들어 보세요!'); drawFamily(); playVoiceKey(k);
+  };
+  rec = r; r.start(); btn.classList.add('rec'); btn.textContent = '■ 멈추기 ' + left; msg('녹음 중… 말해 주세요 (5초까지)');
+  tm = setInterval(() => { left--; if (left <= 0) { if (r.state === 'recording') r.stop(); } else btn.textContent = '■ 멈추기 ' + left; }, 1000);
+}
 
 /* ===== 아기 놀이: 틀리는 일이 없다. 누르면 반드시 무언가 일어난다 ===== */
 function babyMilestone(n, every){
   if (n % every) return;
   const s = giveSticker(); const nm = small();
   hud((nm ? nm + ' ' : '') + '최고! 스티커 받았어요', stickers.length + '개');
-  say((nm ? nm + ', ' : '') + '잘했어요!');
+  { const c = cheerer(); voiceOr(c && c.m, 'cheer', (nm ? nm + ', ' : '') + '잘했어요!'); }
   return s;
 }
 function tap(){
@@ -384,7 +442,7 @@ function tap(){
     p.innerHTML = f ? face(f.m) + `<b>${esc(f.n)}!</b>` : asvg(k) + `<b>${AN[k][1]}</b>`;
     fd.appendChild(p); later(() => p.remove(), 2500);
     while (fd.querySelectorAll('.pop').length > 6) fd.querySelector('.pop').remove();
-    popSound(); say(f ? f.n + '!' : AN[k][1] + '! ' + AN[k][0]);
+    popSound(); voiceOr(f && f.m, 'call', f ? f.n + '!' : AN[k][1] + '! ' + AN[k][0]);
     n++; if (!babyMilestone(n, 12)) hud('화면 아무 데나 톡 눌러 봐요', n + '번');
   };
 }
@@ -398,7 +456,7 @@ function peek(){
   stage.innerHTML = `<div class="field"><button class="curtain" id="ct" aria-label="커튼"><span id="an">${art(it)}</span><span class="say" id="sy"></span><span class="cl">까꿍?</span></button></div>`;
   $('ct').onclick = () => {
     const ct = $('ct');
-    if (!open) { ct.classList.add('show'); $('sy').textContent = '까꿍! ' + nm(it); say('까꿍! ' + (it.a ? AN[it.a][1] + ' ' : '') + nm(it) + (it.m ? '!' : '')); tone(523, 180); later(() => tone(784, 220), 160); n++; babyMilestone(n, 6); }
+    if (!open) { ct.classList.add('show'); $('sy').textContent = '까꿍! ' + nm(it); voiceOr(it.m, 'call', '까꿍! ' + (it.a ? AN[it.a][1] + ' ' : '') + nm(it) + (it.m ? '!' : '')); tone(523, 180); later(() => tone(784, 220), 160); n++; babyMilestone(n, 6); }
     else { ct.classList.remove('show'); later(() => { it = pick1(it); $('an').innerHTML = art(it); }, 450); }
     open = !open;
   };
@@ -463,7 +521,7 @@ function together(){
     $('bb').onclick = () => { if (busy) return; busy = true; popSound(); got++;
       const fp = famPool(), f = fp.length ? fp[rnd(fp.length)] : null;
       $('bb').innerHTML = f ? `<span style="width:46%">${face(f.m)}</span><span class="say" style="opacity:1">까꿍! ${esc(f.n)}</span>` : '<span style="font:400 48px Jua,sans-serif;color:#1d2740">뻥!</span>';
-      say(f ? '뻥! 까꿍, ' + f.n + '! ' + ns() + ' 최고!' : '뻥! ' + ns() + ' 최고!'); later(got >= GOAL ? done : bigTurn, f ? 1500 : 1100); };
+      voiceOr(f && f.m, 'call', f ? '뻥! 까꿍, ' + f.n + '! ' + ns() + ' 최고!' : '뻥! ' + ns() + ' 최고!'); later(got >= GOAL ? done : bigTurn, f ? 1500 : 1100); };
   }
   function done(){
     stage.innerHTML = draw(); hud('함께 별 ' + GOAL + '개!', '');
@@ -809,7 +867,7 @@ function maze(){
       pos += step[d]; moves++; tone(520, 70, 'sine');
       me.style.transform = `translate(${pos % N * 10}px,${Math.floor(pos / N) * 10}px)`;
       if (pos === goal) {
-        stage.onclick = null; keyHandler = null; say(goalM ? goalM.name + ' 만났어요! 잘했어요!' : '도착! 잘했어요!');
+        stage.onclick = null; keyHandler = null; voiceOr(goalM, 'cheer', goalM ? goalM.name + ' 만났어요! 잘했어요!' : '도착! 잘했어요!');
         later(() => { if (round === rounds) { const r = moves / best; winShow(praise('미로 탈출!'), r <= 1.3 ? 3 : r <= 2 ? 2 : 1, rounds + '개 미로를 모두 빠져나왔어요.'); } else play(); }, 1200);
       }
     }
@@ -1013,7 +1071,7 @@ function famGame(){
   const fam = famWithPhoto(), need = age === 0 ? 1 : 2;
   if (fam.length < need) {
     hud('가족 사진이 필요해요', '');
-    stage.innerHTML = `<div class="objs" style="flex-direction:column;gap:14px;font-size:21px;text-align:center;padding:24px">첫 화면 아래 「우리 가족 사진 넣기」에서<br>가족 사진을 ${need}장 이상 넣어 주세요<button id="toFam" class="primary">사진 넣으러 가기</button></div>`;
+    stage.innerHTML = `<div class="objs" style="flex-direction:column;gap:14px;font-size:21px;text-align:center;padding:24px">첫 화면 아래 「우리 가족 사진·목소리 넣기」에서<br>가족 사진을 ${need}장 이상 넣어 주세요<button id="toFam" class="primary">사진 넣으러 가기</button></div>`;
     $('toFam').onclick = () => { leave(); setTimeout(() => { $('fam').open = true; $('fam').scrollIntoView({block:'start'}); }, 320); };
     return;
   }
@@ -1022,7 +1080,7 @@ function famGame(){
     const show = () => { const m = fam[i % fam.length]; busy = false;
       hud('누구일까요? 톡 눌러 봐요', '');
       stage.innerHTML = `<div class="field"><button class="curtain" id="fb" aria-label="${esc(m.name)}" style="background:transparent"><span style="width:78%">${face(m)}</span><span class="say" id="fn" style="opacity:0">${esc(m.name)}</span></button></div>`;
-      $('fb').onclick = () => { if (busy) return; busy = true; $('fn').style.opacity = 1; say(m.name + '!'); tone(523, 160); later(() => tone(784, 200), 140); n++; babyMilestone(n, 8); i++; later(show, 1500); };
+      $('fb').onclick = () => { if (busy) return; busy = true; $('fn').style.opacity = 1; voiceOr(m, 'call', m.name + '!'); tone(523, 160); later(() => tone(784, 200), 140); n++; babyMilestone(n, 8); i++; later(show, 1500); };
     };
     show(); return;
   }
@@ -1039,7 +1097,7 @@ function famGame(){
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const m = opts[+b.dataset.i];
-      if (m === tgt) { busy = true; b.classList.add('good'); say('맞아요! ' + tgt.name + '!'); later(next, 1200); }
+      if (m === tgt) { busy = true; b.classList.add('good'); voiceOr(tgt, 'call', '맞아요! ' + tgt.name + '!'); later(next, 1500); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('그건 ' + josa(m.name, '이에요', '예요')); }
     };
   }, wrong => winShow(praise('우리 가족 다 찾았어요!'), stars3(wrong, 0, 2), '가족을 ' + rounds + '번 모두 찾았어요.'));
@@ -1102,7 +1160,7 @@ function drawGames(){
 }
 const homeV = $('homeView'), playV = $('playView');
 function agePressed(){ for (const b of document.querySelectorAll('[data-age]')) b.setAttribute('aria-pressed', String(+b.dataset.age === age)); }
-function stopGame(){ clearTimers(); stage.onclick = null; keyHandler = null; $('win').classList.remove('show'); try { speechSynthesis.cancel(); } catch (e) {} }
+function stopGame(){ clearTimers(); stage.onclick = null; keyHandler = null; $('win').classList.remove('show'); try { speechSynthesis.cancel(); } catch (e) {} try { if (curAudio) curAudio.pause(); } catch (e) {} }
 function start(){
   stopGame();
   if (!GAMES_BY_AGE[age].includes(game)) game = GAMES_BY_AGE[age][0];
@@ -1146,9 +1204,11 @@ $('famAdd').addEventListener('click', e => {
 $('famList').addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('.mem').dataset.id;
   if (b.dataset.act === 'photo') { famPending = id; $('famFile').click(); }
+  if (b.dataset.act === 'rec') { const m = family.find(x => x.id === id); if (m) voiceRec(m, b.dataset.slot, b); }
+  if (b.dataset.act === 'play') { if (!playVoiceKey(id + ':' + b.dataset.slot)) $('famMsg').textContent = '소리가 꺼져 있어요. 오른쪽 위 소리 버튼을 켜 주세요.'; }
   if (b.dataset.act === 'del') {
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '한 번 더'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '지우기'; } }, 3000); return; }
-    family = family.filter(m => m.id !== id); famSave(); drawFamily(); drawGames();
+    family = family.filter(m => m.id !== id); famSave(); voiceDel(id); drawFamily(); drawGames();
   }
 });
 $('famList').addEventListener('input', e => {
@@ -1164,7 +1224,7 @@ $('famFile').addEventListener('change', async () => {
 });
 $('famMix').checked = famMix;
 $('famMix').addEventListener('change', () => { famMix = $('famMix').checked; keep('playbox-fammix', famMix); });
-drawFamily();
+drawFamily(); voiceLoad();
 $('logo').innerHTML = asvg('chick');
 drawBook(); setSnd();
 window.claude?.hot?.snapshot?.(() => ({age, game, sound}));
