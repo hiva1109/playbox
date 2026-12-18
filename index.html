@@ -29,7 +29,10 @@ main{max-width:720px;margin:0 auto;padding:18px max(16px,4vw) 32px}
 h1{font:400 clamp(32px,8vw,48px)/1.05 "Jua",system-ui,sans-serif;margin:4px 0;flex:1}
 .sub{margin:4px 0 12px;color:var(--soft)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
-.row .lab{font:400 16px "Jua",sans-serif;color:var(--soft);margin-right:2px}
+.row .lab{font:400 16px "Jua",sans-serif;color:var(--soft);margin-right:2px;flex:none}
+.scrollrow{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:2px 2px 4px;margin-inline:-2px}
+.scrollrow::-webkit-scrollbar{display:none}
+.scrollrow button{flex:none}
 button{font:400 18px "Jua",system-ui,sans-serif;color:var(--ink);background:var(--chip);border:2px solid transparent;border-radius:999px;min-height:44px;padding:0 15px;cursor:pointer}
 button:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button[aria-pressed=true]{background:var(--ink);color:light-dark(#fff,#14234a)}
@@ -100,6 +103,20 @@ summary{font:400 17px "Jua",sans-serif;cursor:pointer;min-height:36px;display:fl
 #rest{display:none;background:#fff;color:#1d2740;border-radius:18px;padding:12px 16px;margin-bottom:10px;font:400 19px "Jua",sans-serif}
 #rest.show{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .note{font-size:14px;color:var(--soft);margin-top:16px}
+.pick{position:relative}
+.sil svg{filter:brightness(0) opacity(.82)}
+.pick.empty{font:400 44px "Jua",sans-serif;color:#9aa5bf;background:light-dark(#ffffff88,#ffffff22);border:3px dashed #0003;box-shadow:none}
+.seq{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;background:#fff;border-radius:22px;padding:14px;margin-bottom:12px}
+.seq svg{width:clamp(30px,9vw,56px);height:auto}
+.seq .qm{font:400 clamp(28px,7vw,40px)/1.3 "Jua",sans-serif;color:#1d2740;width:clamp(30px,9vw,56px);text-align:center;border:3px dashed #0003;border-radius:12px}
+.badge{position:absolute;top:6px;left:8px;font:400 22px "Jua",sans-serif;color:#fff;background:var(--ok);border-radius:999px;padding:0 9px}
+.pick.got{opacity:.55}
+.maze{background:#fff;border-radius:22px;padding:10px;max-width:520px;margin:0 auto}
+.maze svg{width:100%;height:auto;display:block;touch-action:manipulation}
+.maze .me{transition:transform .15s}
+.arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center;margin-top:12px}
+.arrows button{font-size:26px;border-radius:18px;background:#fff;color:#1d2740;box-shadow:0 5px 0 #0002;padding:0}
+@media (prefers-reduced-motion:reduce){.maze .me{transition:none}}
 @keyframes pop{50%{transform:scale(1.07)}}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
 @keyframes grow{from{scale:.2}}
@@ -111,7 +128,7 @@ summary{font:400 17px "Jua",sans-serif;cursor:pointer;min-height:36px;display:fl
 </head>
 <body>
 <main>
-  <div class="top"><h1>아이 놀이 상자</h1><button id="bookBtn" aria-pressed="false">스티커 0개</button></div>
+  <div class="top"><h1>아이 놀이 상자</h1><button id="snd" aria-pressed="true">소리 켜짐</button><button id="bookBtn" aria-pressed="false">스티커 0개</button></div>
   <p class="sub">나이를 고르면 놀이가 알맞게 바뀌어요. 어른이 옆에서 함께 해 주세요.</p>
   <div id="rest" role="status"><span>잠깐 쉬어 갈까요? 집에서 진짜 빨간 물건을 찾아봐요!</span><button id="restOk">좋아요</button></div>
   <details id="nm"><summary>아이 이름 넣기 (칭찬할 때 불러 줘요)</summary>
@@ -121,14 +138,13 @@ summary{font:400 17px "Jua",sans-serif;cursor:pointer;min-height:36px;display:fl
     </div>
   </details>
   <div id="book"><h2>모은 스티커</h2><div class="stk" id="stk"></div></div>
-  <div class="row"><span class="lab">나이</span>
+  <div class="row scrollrow"><span class="lab">나이</span>
     <button id="ag0" data-age="0" aria-pressed="false">아기 1~2세</button>
     <button id="ag1" data-age="1" aria-pressed="false">3~4세</button>
     <button id="ag2" data-age="2" aria-pressed="true">5~6세</button>
     <button id="ag3" data-age="3" aria-pressed="false">7~9세</button>
   </div>
-  <div class="row" id="gameRow"><span class="lab">놀이</span></div>
-  <div class="row"><button id="snd" aria-pressed="true">소리 켜짐</button></div>
+  <div class="row scrollrow" id="gameRow"><span class="lab">놀이</span></div>
   <div id="hud"><span class="q" id="q"></span><span id="info"></span></div>
   <div id="stage"></div>
   <div id="win" role="status"><h2 id="wt">다 했어요!</h2><div class="stars" id="stars"></div><div class="got" id="got"></div><p id="msg"></p><button id="again">한 번 더</button></div>
@@ -157,8 +173,12 @@ const AN = {
 const AKEYS = Object.keys(AN);
 const CO = [['빨간','#e8443a'],['노란','#f6b51c'],['파란','#2f7fe0'],['주황','#f28a1e'],['보라','#8b5cf6'],['하늘색','#34b6e4'],['분홍','#ec5fa0'],['초록','#2ea85a']];
 const KEYS = Object.keys(SH);
-const GAMES_BY_AGE = {0:['tap','peek','balloon','together'],1:['memory','find','count','simon','together'],2:['memory','find','count','simon','together'],3:['memory','find','count','simon']};
-const GNAME = {tap:'톡톡 놀이',peek:'까꿍',balloon:'풍선 터뜨리기',together:'둘이 같이',memory:'짝꿍 찾기',find:'어디 있을까',count:'몇 개일까',simon:'따라 하기'};
+const GAMES_BY_AGE = {0:['tap','peek','balloon','together'],
+  1:['memory','find','count','shadow','size','pattern','missing','maze','simon','together'],
+  2:['memory','find','count','shadow','size','pattern','missing','maze','simon','together'],
+  3:['memory','find','count','shadow','size','pattern','missing','maze','simon']};
+const GNAME = {tap:'톡톡 놀이',peek:'까꿍',balloon:'풍선 터뜨리기',together:'둘이 같이',memory:'짝꿍 찾기',find:'어디 있을까',count:'몇 개일까',simon:'따라 하기',
+  shadow:'그림자 찾기',size:'크기 순서',pattern:'다음은 뭘까',missing:'없어진 것',maze:'길 찾기'};
 const AGE = {
   memory:{2:{pairs:6,cols:4,peek:0,similar:false},3:{pairs:8,cols:4,peek:2500,similar:true}},
   find:{2:{n:4,tricky:1,read:false,cols:2},3:{n:6,tricky:2,read:true,cols:3}},
@@ -458,7 +478,192 @@ function simon(){
   };
 }
 
-const GAMES = {tap, peek, balloon, together, memory, find, count, simon};
+/* ===== 새 놀이 공통 ===== */
+const pic = o => o.a ? asvg(o.a) : svg(o);
+const animals = () => AKEYS.map(a => ({id:'a' + a, a, n:AN[a][0]}));
+const shapes = () => KEYS.map(k => ({id:'s' + k, ...make(k, rnd(8)), n:SH[k][0]}));
+const praise = t => (big() ? big() + ', ' : '') + t;
+const stars3 = (wrong, a, b) => wrong <= a ? 3 : wrong <= b ? 2 : 1;
+function quiz(rounds, ask, done){
+  /* ask(next, miss) 가 한 문제를 그리고, 맞히면 next(), 틀리면 miss() 를 부른다 */
+  let round = 0, wrong = 0;
+  const next = () => { if (round === rounds) { done(wrong); return; } round++; ask(round, next, () => wrong++); };
+  next();
+}
+
+/* ===== 그림자 찾기: 그림을 보고 같은 모양의 검은 그림자를 고른다 ===== */
+function shadow(){
+  const C = {1:{n:3, cols:3}, 2:{n:4, cols:2}, 3:{n:6, cols:3}}[age];
+  const rounds = age === 1 ? 5 : 8, used = new Set();
+  quiz(rounds, (round, next, miss) => {
+    const all = animals().concat(shapes());
+    let t; do { t = all[rnd(all.length)]; } while (used.has(t.id)); used.add(t.id);
+    if (used.size >= all.length) used.clear();
+    const others = all.filter(o => o.id !== t.id);
+    const same = shuffle(others.filter(o => !!o.a === !!t.a)), diff = shuffle(others.filter(o => !!o.a !== !!t.a));
+    const opts = shuffle([t].concat((age >= 2 ? same.concat(diff) : shuffle(others)).slice(0, C.n - 1)));
+    const q = josa(t.n, '의', '의') + ' 그림자를 찾아요';
+    hud(t.n + ' 그림자는 어디?', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="objs">${pic(t)}</div><div class="grid" style="--cols:${C.cols}">` + opts.map((o, i) => `<button class="pick sil" data-i="${i}" aria-label="${o.n} 그림자">${pic(o)}</button>`).join('') + '</div>';
+    say(t.n + ' 그림자를 찾아요');
+    let busy = false;
+    stage.onclick = e => {
+      const b = e.target.closest('.pick'); if (!b || busy) return;
+      if (opts[+b.dataset.i].id === t.id) { busy = true; b.classList.remove('sil'); b.classList.add('good'); say('맞아요! ' + t.n); later(next, 1100); }
+      else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('모양을 잘 봐요'); }
+    };
+  }, wrong => winShow(praise('그림자를 다 찾았어요!'), stars3(wrong, 1, 4), rounds + '문제를 모두 풀었어요.'));
+}
+
+/* ===== 무엇이 없어졌을까: 잠깐 보여 주고, 하나가 사라지면 무엇인지 맞힌다 ===== */
+function missing(){
+  const C = {1:{n:3, show:4000, move:false, ch:3}, 2:{n:4, show:3500, move:false, ch:3}, 3:{n:6, show:3000, move:true, ch:4}}[age];
+  const rounds = 5;
+  quiz(rounds, (round, next, miss) => {
+    const items = shuffle(animals().concat(shuffle(shapes()).slice(0, 4))).slice(0, C.n);
+    const gone = rnd(C.n), cols = Math.min(C.n, 3);
+    hud('잘 보고 기억해요!', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="grid" style="--cols:${cols}">` + items.map(o => `<div class="pick">${pic(o)}</div>`).join('') + '</div>';
+    say('잘 보고 기억해요!');
+    later(() => {
+      const rest = items.filter((_, i) => i !== gone);
+      const shown = C.move ? shuffle(rest.slice()) : items.map((o, i) => i === gone ? null : o);
+      const opts = shuffle([items[gone]].concat(shuffle(rest.slice()).slice(0, C.ch - 1)));
+      hud('무엇이 없어졌을까요?', round + ' / ' + rounds);
+      stage.innerHTML = `<div class="grid" style="--cols:${cols}">` + shown.map(o => o ? `<div class="pick">${pic(o)}</div>` : '<div class="pick empty">?</div>').join('') + '</div>'
+        + `<p class="turn" style="margin:14px 0 8px">없어진 것을 눌러요</p><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${pic(o)}</button>`).join('') + '</div>';
+      say('무엇이 없어졌을까요?');
+      let busy = false;
+      stage.onclick = e => {
+        const b = e.target.closest('button.pick'); if (!b || busy) return;
+        if (opts[+b.dataset.i] === items[gone]) { busy = true; b.classList.add('good'); say('맞아요! ' + items[gone].n); later(next, 1100); }
+        else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('그건 아직 있어요'); }
+      };
+    }, C.show);
+  }, wrong => winShow(praise('기억력 대장!'), stars3(wrong, 0, 3), rounds + '문제를 모두 풀었어요.'));
+}
+
+/* ===== 다음은 뭘까: 되풀이되는 규칙을 찾아 다음 그림을 고른다 ===== */
+function pattern(){
+  const U = {1:[[0, 1]], 2:[[0, 0, 1], [0, 1, 2], [0, 1, 1]], 3:[[0, 1, 2, 3], [0, 0, 1, 1], [0, 1, 1, 2], [0, 1, 2, 1]]}[age];
+  const C = {1:{len:5, ch:3}, 2:{len:6, ch:3}, 3:{len:7, ch:4}}[age];
+  const rounds = 6;
+  quiz(rounds, (round, next, miss) => {
+    const unit = U[rnd(U.length)], kinds = Math.max(...unit) + 1;
+    const ks = shuffle(KEYS.slice()), cs = shuffle([...CO.keys()]);
+    const el = Array.from({length:kinds}, (_, i) => make(ks[i], cs[i]));
+    const seq = Array.from({length:C.len}, (_, i) => el[unit[i % unit.length]]);
+    const ans = el[unit[C.len % unit.length]];
+    const pool = [ans], names = new Set([ans.n]);
+    for (const o of shuffle(el.slice())) if (pool.length < C.ch && !names.has(o.n)) { names.add(o.n); pool.push(o); }
+    while (pool.length < C.ch) { const o = make(ks[kinds + pool.length % 4], cs[(kinds + pool.length) % 8]); if (!names.has(o.n)) { names.add(o.n); pool.push(o); } }
+    const opts = shuffle(pool);
+    hud('다음에 올 그림은?', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="seq">${seq.map(svg).join('')}<span class="qm">?</span></div><div class="grid" style="--cols:${C.ch}">` + opts.map((o, i) => `<button class="pick" data-i="${i}" aria-label="${o.n}">${svg(o)}</button>`).join('') + '</div>';
+    say('다음에 올 그림은 뭘까요?');
+    let busy = false;
+    stage.onclick = e => {
+      const b = e.target.closest('.pick'); if (!b || busy) return;
+      if (opts[+b.dataset.i].n === ans.n) { busy = true; b.classList.add('good'); stage.querySelector('.qm').outerHTML = svg(ans); say('맞아요! ' + ans.n); later(next, 1200); }
+      else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('처음부터 다시 따라가 봐요'); }
+    };
+  }, wrong => winShow(praise('규칙을 다 찾았어요!'), stars3(wrong, 1, 3), rounds + '문제를 모두 풀었어요.'));
+}
+
+/* ===== 작은 것부터: 크기 순서대로 누른다 (7~9세는 큰 것부터도) ===== */
+function size(){
+  const SZ = {3:[.42, .72, 1], 4:[.4, .6, .8, 1], 5:[.36, .52, .68, .84, 1]};
+  const n = {1:3, 2:4, 3:5}[age], rounds = 4;
+  quiz(rounds, (round, next, miss) => {
+    const big1 = age === 3 && round % 2 === 0;
+    const all = animals().concat(shapes()), t = all[rnd(all.length)];
+    const order = big1 ? SZ[n].slice().reverse() : SZ[n];
+    const cells = shuffle(SZ[n].map(s => ({s})));
+    let k = 0, busy = false;
+    hud(big1 ? '큰 것부터 차례로 눌러요' : '작은 것부터 차례로 눌러요', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="grid" style="--cols:${Math.min(n, 3)}">` + cells.map((c, i) => `<button class="pick" data-i="${i}" aria-label="${t.n}"><span style="display:grid;place-items:center;width:${Math.round(c.s * 92)}%">${pic(t)}</span></button>`).join('') + '</div>';
+    say(big1 ? '큰 것부터 눌러요' : '작은 것부터 눌러요');
+    stage.onclick = e => {
+      const b = e.target.closest('.pick'); if (!b || busy || b.classList.contains('got')) return;
+      if (cells[+b.dataset.i].s === order[k]) {
+        k++; b.classList.add('got'); b.insertAdjacentHTML('beforeend', `<span class="badge">${k}</span>`); tone(300 + k * 90, 160);
+        if (k === n) { busy = true; say('딱 맞아요!'); later(next, 1100); }
+      } else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say(big1 ? '더 큰 게 있어요' : '더 작은 게 있어요'); }
+    };
+  }, wrong => winShow(praise('크기 박사!'), stars3(wrong, 1, 4), rounds + '판을 모두 맞췄어요.'));
+}
+
+/* ===== 길 찾기: 병아리를 별까지 데려간다 ===== */
+let keyHandler = null;
+function maze(){
+  const N = {1:4, 2:6, 3:8}[age], rounds = 3;
+  let round = 0, moves = 0, best = 0;
+  function build(){
+    const E = Array(N * N).fill(true), S = Array(N * N).fill(true), vis = Array(N * N).fill(false), st = [0];
+    vis[0] = true;
+    while (st.length) {
+      const c = st[st.length - 1], r = Math.floor(c / N), q = c % N, nb = [];
+      if (q < N - 1 && !vis[c + 1]) nb.push([c + 1, 'E']);
+      if (q > 0 && !vis[c - 1]) nb.push([c - 1, 'W']);
+      if (r < N - 1 && !vis[c + N]) nb.push([c + N, 'S']);
+      if (r > 0 && !vis[c - N]) nb.push([c - N, 'N']);
+      if (!nb.length) { st.pop(); continue; }
+      const [m, d] = nb[rnd(nb.length)];
+      if (d === 'E') E[c] = false; else if (d === 'W') E[m] = false; else if (d === 'S') S[c] = false; else S[m] = false;
+      vis[m] = true; st.push(m);
+    }
+    return {E, S};
+  }
+  function play(){
+    round++;
+    const {E, S} = build(), goal = N * N - 1;
+    const can = (c, d) => { const r = Math.floor(c / N), q = c % N;
+      return d === 'E' ? q < N - 1 && !E[c] : d === 'W' ? q > 0 && !E[c - 1] : d === 'S' ? r < N - 1 && !S[c] : r > 0 && !S[c - N]; };
+    const step = {E:1, W:-1, S:N, N:-N};
+    { const dist = Array(N * N).fill(-1), qu = [0]; dist[0] = 0;
+      while (qu.length) { const c = qu.shift(); for (const d of 'EWSN') if (can(c, d) && dist[c + step[d]] < 0) { dist[c + step[d]] = dist[c] + 1; qu.push(c + step[d]); } }
+      best += dist[goal]; }
+    let pos = 0;
+    const W = N * 10;
+    let lines = '';
+    for (let c = 0; c < N * N; c++) { const r = Math.floor(c / N), q = c % N, x = q * 10, y = r * 10;
+      if (q < N - 1 && E[c]) lines += `M${x + 10} ${y}V${y + 10}`;
+      if (r < N - 1 && S[c]) lines += `M${x} ${y + 10}H${x + 10}`; }
+    hud('병아리를 별까지 데려가요', round + ' / ' + rounds);
+    stage.innerHTML = `<div class="maze"><svg viewBox="-2 -2 ${W + 4} ${W + 4}" id="mz" role="img" aria-label="미로">
+      <rect x="0" y="0" width="${W}" height="${W}" fill="#fffdf2"/><g id="trail"></g>
+      <svg x="${(N - 1) * 10 + 1}" y="${(N - 1) * 10 + 1}" width="8" height="8" viewBox="0 0 100 100" fill="#f6b51c">${SH.star[1]}</svg>
+      <path d="${lines}" stroke="#2f7fe0" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+      <rect x="0" y="0" width="${W}" height="${W}" fill="none" stroke="#2f7fe0" stroke-width="1.6" rx="1"/>
+      <g class="me" id="me"><svg x="0.5" y="0.5" width="9" height="9" viewBox="0 0 100 100">${AN.chick[2]}</svg></g></svg></div>
+      <div class="arrows"><span></span><button data-d="N" aria-label="위">▲</button><span></span><button data-d="W" aria-label="왼쪽">◀</button><button data-d="S" aria-label="아래">▼</button><button data-d="E" aria-label="오른쪽">▶</button></div>`;
+    say('병아리를 별까지 데려가요');
+    const me = $('me'), trail = $('trail');
+    function go(d){
+      if (!can(pos, d)) { tone(160, 120, 'square'); return; }
+      trail.insertAdjacentHTML('beforeend', `<circle cx="${pos % N * 10 + 5}" cy="${Math.floor(pos / N) * 10 + 5}" r="1.2" fill="#f7c948"/>`);
+      pos += step[d]; moves++; tone(520, 70, 'sine');
+      me.style.transform = `translate(${pos % N * 10}px,${Math.floor(pos / N) * 10}px)`;
+      if (pos === goal) {
+        stage.onclick = null; keyHandler = null; say('도착! 잘했어요!');
+        later(() => { if (round === rounds) { const r = moves / best; winShow(praise('미로 탈출!'), r <= 1.3 ? 3 : r <= 2 ? 2 : 1, rounds + '개 미로를 모두 빠져나왔어요.'); } else play(); }, 1200);
+      }
+    }
+    stage.onclick = e => {
+      const b = e.target.closest('[data-d]'); if (b) { go(b.dataset.d); return; }
+      const svgEl = e.target.closest('#mz'); if (!svgEl) return;
+      const rc = svgEl.getBoundingClientRect(), u = (W + 4) / rc.width;
+      const x = (e.clientX - rc.left) * u - 2, y = (e.clientY - rc.top) * u - 2;
+      const q = Math.floor(x / 10), r = Math.floor(y / 10), pr = Math.floor(pos / N), pq = pos % N;
+      if (r === pr && q === pq + 1) go('E'); else if (r === pr && q === pq - 1) go('W'); else if (q === pq && r === pr + 1) go('S'); else if (q === pq && r === pr - 1) go('N');
+    };
+    keyHandler = e => { const d = {ArrowUp:'N', ArrowDown:'S', ArrowLeft:'W', ArrowRight:'E'}[e.key]; if (d) { e.preventDefault(); go(d); } };
+  }
+  play();
+}
+addEventListener('keydown', e => keyHandler && keyHandler(e));
+
+const GAMES = {tap, peek, balloon, together, memory, find, count, simon, shadow, missing, pattern, size, maze};
 const TIPS = {
   tap:'아무 데나 누르면 동물이 나와요. 틀리는 일이 없어요. 12번마다 스티커!',
   peek:'커튼을 누르면 까꿍! 한 번 더 누르면 다시 숨어요.',
@@ -467,18 +672,24 @@ const TIPS = {
   memory:{1:'잘하면 다음 판에 한 쌍씩 늘어나요 (2쌍부터 4쌍까지).',2:'6쌍이에요.',3:'8쌍이고 같은 모양이 색만 다르게 섞여 있어요. 처음에 잠깐 보여 줘요.'},
   find:{1:'2개 중에서 시작해서, 두 번 연속 맞히면 하나씩 늘어나요.',2:'4개 중에 같은 모양·다른 색이 섞여 있어요.',3:'6개, 글을 읽고 찾아요. 소리는 「다시 듣기」를 누를 때만.'},
   count:{1:'1~3부터 시작해서, 잘 세면 6까지 늘어나요.',2:'1에서 8까지 세요.',3:'그림으로 더하기·빼기를 해요.'},
-  simon:{1:'2개부터 천천히 시작해요.',2:'3개부터 시작해요.',3:'4개부터, 빠르게 시작해요.'}
+  simon:{1:'2개부터 천천히 시작해요.',2:'3개부터 시작해요.',3:'4개부터, 빠르게 시작해요.'},
+  shadow:{1:'3개 중에서 그림자를 찾아요.',2:'4개, 비슷한 모양끼리 섞여 있어요.',3:'6개, 비슷한 모양끼리 섞여 있어요.'},
+  size:{1:'3개를 작은 것부터.',2:'4개를 작은 것부터.',3:'5개, 판마다 작은 것부터·큰 것부터가 바뀌어요.'},
+  pattern:{1:'두 개가 번갈아 나와요.',2:'세 개짜리 규칙이에요.',3:'네 개짜리 규칙, 고를 것도 4개예요.'},
+  missing:{1:'3개를 4초 보여 줘요.',2:'4개를 3.5초 보여 줘요.',3:'6개를 3초 보여 주고, 남은 것의 자리도 섞여요.'},
+  maze:{1:'4×4 미로예요. 화살표나 옆 칸을 눌러 움직여요.',2:'6×6 미로예요.',3:'8×8 미로예요. 적게 움직일수록 별이 많아요.'}
 };
 function drawGames(){
   const row = $('gameRow');
   row.innerHTML = '<span class="lab">놀이</span>' + GAMES_BY_AGE[age].map(g => `<button id="gm-${g}" data-game="${g}" aria-pressed="${g === game}">${GNAME[g]}</button>`).join('');
 }
 function start(){
-  clearTimers(); stage.onclick = null; $('win').classList.remove('show');
+  clearTimers(); stage.onclick = null; keyHandler = null; $('win').classList.remove('show');
   try { speechSynthesis.cancel(); } catch (e) {}
   if (!GAMES_BY_AGE[age].includes(game)) game = GAMES_BY_AGE[age][0];
   for (const b of document.querySelectorAll('[data-age]')) b.setAttribute('aria-pressed', String(+b.dataset.age === age));
   drawGames();
+  { const gb = $('gm-' + game), row = $('gameRow'); if (gb) row.scrollLeft = gb.offsetLeft - row.clientWidth / 2 + gb.offsetWidth / 2; }
   $('snd').setAttribute('aria-pressed', String(sound)); $('snd').textContent = sound ? '소리 켜짐' : '소리 꺼짐';
   const t = TIPS[game]; $('tip').textContent = (typeof t === 'string' ? t : t[age]) + ' 소리가 안 나면 기기 소리를 켜 주세요.';
   GAMES[game]();
