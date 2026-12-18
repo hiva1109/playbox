@@ -139,6 +139,15 @@ button.primary{background:var(--accent);color:#fff}
 .arrows{display:grid;grid-template-columns:repeat(3,64px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center;margin-top:12px}
 .arrows button{font-size:26px;border-radius:18px;background:#fff;color:#1d2740;box-shadow:0 5px 0 #0002;padding:0}
 @media (prefers-reduced-motion:reduce){.maze .me{transition:none}}
+.fam{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));margin:6px 0}
+.mem{display:flex;flex-direction:column;align-items:center;gap:6px;background:#fff;border-radius:18px;padding:10px 8px;color:#1d2740}
+.mem .ph{width:76px;height:76px;min-height:0;border-radius:50%;padding:0;background:#eef3fb;display:grid;place-items:center;font:400 14px/1.2 "Jua",sans-serif;color:#4b5a7a}
+.mem .ph svg{width:100%;height:100%}
+.mem input{width:100%;font:16px "Gowun Dodum",sans-serif;text-align:center;padding:6px;border-radius:10px;border:2px solid #0001;background:#f7f9fd;color:#1d2740}
+.mem .x{min-height:32px;padding:0 10px;font-size:14px;background:#f1f3f8;color:#4b5a7a}
+.mem .x.sure{background:var(--accent);color:#fff}
+.famadd{flex-wrap:wrap}.famadd button{min-height:40px;font-size:16px;padding:0 12px}
+.pick.face{background:#fff4c9}.pick.face svg{width:88%}
 .thumb{display:block;width:96px;margin:0 auto 10px;border-radius:14px;overflow:hidden;box-shadow:0 4px 0 #0002}
 .thumb svg{display:block;width:100%;height:auto}
 .pz{display:grid;gap:3px;background:#fff;border-radius:18px;padding:6px;max-width:460px;margin:0 auto;grid-template-columns:repeat(var(--cols),minmax(0,1fr))}
@@ -187,6 +196,13 @@ button.primary{background:var(--accent);color:#fff}
   </div>
   <div id="book"><h2>모은 스티커</h2><div class="stk" id="stk"></div></div>
   <div class="tiles" id="gameRow"></div>
+  <details id="fam"><summary>우리 가족 사진 넣기 (가족 찾기·미로·까꿍에 나와요)</summary>
+    <p class="cnt">사진은 이 기기에만 저장되고, 어디로도 보내지 않아요. 얼굴이 가운데 오는 사진이 좋아요.</p>
+    <div class="fam" id="famList"></div>
+    <p class="cnt" id="famMsg" role="status"></p>
+    <div class="row famadd" id="famAdd"></div>
+    <input type="file" id="famFile" accept="image/*" hidden>
+  </details>
   <details id="nm"><summary>아이 이름 넣기 (칭찬할 때 불러 줘요)</summary>
     <div class="names">
       <label>큰 아이<input id="nameBig" maxlength="8" autocomplete="off" placeholder="예: 하늘"></label>
@@ -222,16 +238,28 @@ const AN = {
   cat:['고양이','야옹','<path d="M20 46L24 10 47 29z" fill="#f7b866" stroke="#c97e2e" stroke-width="2.5" stroke-linejoin="round"/><path d="M27 37l2-17 12 11z" fill="#ffb0c0"/><path d="M80 46L76 10 53 29z" fill="#f7b866" stroke="#c97e2e" stroke-width="2.5" stroke-linejoin="round"/><path d="M73 37l-2-17-12 11z" fill="#ffb0c0"/><circle cx="50" cy="56" r="32" fill="#f7b866" stroke="#c97e2e" stroke-width="2.5"/><path d="M44 27l2 8M50 25v9M56 27l-2 8" stroke="#d98a35" stroke-width="3" stroke-linecap="round"/>' + HI + '<ellipse cx="44" cy="67" rx="8" ry="6" fill="#fff6ea"/><ellipse cx="56" cy="67" rx="8" ry="6" fill="#fff6ea"/>' + EYE2(52) + '<path d="M46 61h8l-4 5z" fill="#ff7a8a"/><path d="M50 66q-4 5-8 2M50 66q4 5 8 2" stroke="#2a1d15" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M14 62l15 2M14 70l15-1M86 62l-15 2M86 70l-15-1" stroke="#a8743f" stroke-width="1.6" stroke-linecap="round"/>' + CHEEK(64)],
   chick:['병아리','삐약','<path d="M42 23q1-14 8-8 5-9 7 5" fill="#ffd84a" stroke="#e0a800" stroke-width="2.5" stroke-linejoin="round"/><path d="M17 60q-10 9 2 16 7-4 5-16z" fill="#ffc21a" stroke="#e0a800" stroke-width="2"/><path d="M83 60q10 9-2 16-7-4-5-16z" fill="#ffc21a" stroke="#e0a800" stroke-width="2"/><circle cx="50" cy="57" r="33" fill="#ffd84a" stroke="#e0a800" stroke-width="2.5"/>' + HI + EYE2(51) + '<path d="M42 61h16l-8 9z" fill="#ff9a2e" stroke="#e07b10" stroke-width="2" stroke-linejoin="round"/>' + CHEEK(64)],
   pig:['돼지','꿀꿀','<path d="M23 38L20 12 44 25z" fill="#f48fb0" stroke="#d96b92" stroke-width="2.5" stroke-linejoin="round"/><path d="M77 38L80 12 56 25z" fill="#f48fb0" stroke="#d96b92" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="55" r="33" fill="#fbb4c9" stroke="#e07a9b" stroke-width="2.5"/>' + HI + EYE2(47) + '<ellipse cx="50" cy="66" rx="14" ry="10" fill="#f48fb0" stroke="#d96b92" stroke-width="2"/><ellipse cx="45" cy="66" rx="2.6" ry="3.4" fill="#9c3a62"/><ellipse cx="55" cy="66" rx="2.6" ry="3.4" fill="#9c3a62"/>' + CHEEK(60)],
-  frog:['개구리','개굴개굴','<circle cx="31" cy="31" r="15" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><circle cx="69" cy="31" r="15" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><ellipse cx="50" cy="61" rx="38" ry="28" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><path d="M19 36q31 10 62 0" stroke="#6fd17a" stroke-width="9"/>' + HI + '<circle cx="31" cy="31" r="9" fill="#fff"/><circle cx="69" cy="31" r="9" fill="#fff"/><ellipse cx="32" cy="32" rx="4.6" ry="5.6" fill="#1d2740"/><ellipse cx="68" cy="32" rx="4.6" ry="5.6" fill="#1d2740"/><circle cx="33.6" cy="29.6" r="1.7" fill="#fff"/><circle cx="69.6" cy="29.6" r="1.7" fill="#fff"/><path d="M30 64q20 16 40 0" stroke="#1d5f2c" stroke-width="3" fill="none" stroke-linecap="round"/>' + CHEEK(62)]
+  frog:['개구리','개굴개굴','<circle cx="31" cy="31" r="15" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><circle cx="69" cy="31" r="15" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><ellipse cx="50" cy="61" rx="38" ry="28" fill="#6fd17a" stroke="#2f9a45" stroke-width="2.5"/><path d="M19 36q31 10 62 0" stroke="#6fd17a" stroke-width="9"/>' + HI + '<circle cx="31" cy="31" r="9" fill="#fff"/><circle cx="69" cy="31" r="9" fill="#fff"/><ellipse cx="32" cy="32" rx="4.6" ry="5.6" fill="#1d2740"/><ellipse cx="68" cy="32" rx="4.6" ry="5.6" fill="#1d2740"/><circle cx="33.6" cy="29.6" r="1.7" fill="#fff"/><circle cx="69.6" cy="29.6" r="1.7" fill="#fff"/><path d="M30 64q20 16 40 0" stroke="#1d5f2c" stroke-width="3" fill="none" stroke-linecap="round"/>' + CHEEK(62)],
+  cow:['소','음매','<path d="M27 28q-13-6-11-20 7 7 16 12z" fill="#f3e6c8" stroke="#b89b6a" stroke-width="2.2" stroke-linejoin="round"/><path d="M73 28q13-6 11-20-7 7-16 12z" fill="#f3e6c8" stroke="#b89b6a" stroke-width="2.2" stroke-linejoin="round"/><ellipse cx="15" cy="44" rx="12" ry="6.5" fill="#fff" stroke="#6b6b75" stroke-width="2.5" transform="rotate(-18 15 44)"/><ellipse cx="85" cy="44" rx="12" ry="6.5" fill="#fff" stroke="#6b6b75" stroke-width="2.5" transform="rotate(18 85 44)"/><ellipse cx="50" cy="52" rx="30" ry="33" fill="#fff" stroke="#6b6b75" stroke-width="2.5"/><path d="M57 22q17 1 20 18-11 5-19-6z" fill="#2b2b33"/>' + HI + EYE2(45) + '<ellipse cx="50" cy="70" rx="21" ry="13" fill="#ffc2cf" stroke="#e08ea0" stroke-width="2"/><ellipse cx="42" cy="70" rx="2.8" ry="3.6" fill="#a04a60"/><ellipse cx="58" cy="70" rx="2.8" ry="3.6" fill="#a04a60"/>'],
+  sheep:['양','메에','<ellipse cx="17" cy="56" rx="12" ry="6" fill="#4a4a55" transform="rotate(22 17 56)"/><ellipse cx="83" cy="56" rx="12" ry="6" fill="#4a4a55" transform="rotate(-22 83 56)"/><ellipse cx="50" cy="60" rx="22" ry="27" fill="#4a4a55"/><g fill="#fff" stroke="#c9ced9" stroke-width="2.5"><circle cx="30" cy="30" r="13"/><circle cx="50" cy="22" r="14"/><circle cx="70" cy="30" r="13"/><circle cx="40" cy="38" r="11"/><circle cx="60" cy="38" r="11"/></g><circle cx="41" cy="56" r="6.2" fill="#fff"/><circle cx="59" cy="56" r="6.2" fill="#fff"/><circle cx="42" cy="57" r="3.5" fill="#1d2740"/><circle cx="60" cy="57" r="3.5" fill="#1d2740"/><circle cx="43" cy="55.6" r="1.2" fill="#fff"/><circle cx="61" cy="55.6" r="1.2" fill="#fff"/><path d="M44 73q6 5 12 0" stroke="#fff" stroke-width="2.4" fill="none" stroke-linecap="round"/><ellipse cx="33" cy="68" rx="5" ry="3.2" fill="#ff8aa1" opacity=".6"/><ellipse cx="67" cy="68" rx="5" ry="3.2" fill="#ff8aa1" opacity=".6"/>'],
+  duck:['오리','꽥꽥','<path d="M45 22q2-13 9-6 5-5 3 7" fill="#fffdf5" stroke="#c9c2a8" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="53" r="32" fill="#fffdf5" stroke="#c9c2a8" stroke-width="2.5"/>' + HI + EYE2(45) + '<path d="M30 64q20-10 40 0 0 12-20 13-20-1-20-13z" fill="#ff9a2e" stroke="#e07b10" stroke-width="2.2" stroke-linejoin="round"/><path d="M33 66q17 6 34 0" stroke="#e07b10" stroke-width="2" fill="none"/>' + CHEEK(57)],
+  lion:['사자','어흥','<g fill="#d9772a" stroke="#b05a1a" stroke-width="2">' + [0,1,2,3,4,5,6,7,8,9,10,11].map(i => { const a = i * Math.PI / 6; return `<circle cx="${(50 + 34 * Math.cos(a)).toFixed(1)}" cy="${(52 + 34 * Math.sin(a)).toFixed(1)}" r="12"/>`; }).join('') + '</g><circle cx="50" cy="52" r="34" fill="#d9772a"/><circle cx="30" cy="30" r="7" fill="#ffc35a" stroke="#d99a2c" stroke-width="2"/><circle cx="70" cy="30" r="7" fill="#ffc35a" stroke="#d99a2c" stroke-width="2"/><circle cx="50" cy="54" r="26" fill="#ffc35a" stroke="#d99a2c" stroke-width="2.5"/>' + HI + EYE2(50) + '<ellipse cx="50" cy="66" rx="11" ry="8" fill="#fff0d0"/><path d="M45 60h10l-5 6z" fill="#7a3e1a"/><path d="M50 66q-4 5-8 2M50 66q4 5 8 2" stroke="#7a3e1a" stroke-width="2" fill="none" stroke-linecap="round"/>' + CHEEK(62)],
+  bear:['곰','크앙','<circle cx="24" cy="28" r="13" fill="#9a6a44" stroke="#6e4a2e" stroke-width="2.5"/><circle cx="24" cy="28" r="6.5" fill="#d9a77c"/><circle cx="76" cy="28" r="13" fill="#9a6a44" stroke="#6e4a2e" stroke-width="2.5"/><circle cx="76" cy="28" r="6.5" fill="#d9a77c"/><circle cx="50" cy="55" r="32" fill="#9a6a44" stroke="#6e4a2e" stroke-width="2.5"/>' + HI + '<ellipse cx="50" cy="68" rx="15" ry="12" fill="#e6c29c"/>' + EYE2(50) + '<ellipse cx="50" cy="63" rx="7" ry="5" fill="#2a1d15"/><circle cx="48" cy="61.5" r="1.5" fill="#fff"/><path d="M43 71q7 6 14 0" stroke="#2a1d15" stroke-width="2.4" fill="none" stroke-linecap="round"/>' + CHEEK(64)],
+  rabbit:['토끼','깡총깡총','<ellipse cx="37" cy="24" rx="9" ry="22" fill="#fff" stroke="#c9ced9" stroke-width="2.5" transform="rotate(-8 37 24)"/><ellipse cx="37" cy="25" rx="4.5" ry="15" fill="#ffc2d1" transform="rotate(-8 37 25)"/><ellipse cx="63" cy="24" rx="9" ry="22" fill="#fff" stroke="#c9ced9" stroke-width="2.5" transform="rotate(8 63 24)"/><ellipse cx="63" cy="25" rx="4.5" ry="15" fill="#ffc2d1" transform="rotate(8 63 25)"/><circle cx="50" cy="62" r="29" fill="#fff" stroke="#c9ced9" stroke-width="2.5"/>' + HI.replace('cy="37"', 'cy="47"').replace('37 37', '37 47') + EYE2(58) + '<path d="M46 67h8l-4 4z" fill="#ff7a8a"/><path d="M50 71q-4 4-8 1M50 71q4 4 8 1" stroke="#1d2740" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M20 68l13 1M20 75l13-1M80 68l-13 1M80 75l-13-1" stroke="#c9ced9" stroke-width="1.6" stroke-linecap="round"/>' + CHEEK(68)],
+  monkey:['원숭이','우끼끼','<circle cx="16" cy="52" r="13" fill="#8a5a3b" stroke="#5e3c25" stroke-width="2.5"/><circle cx="16" cy="52" r="6.5" fill="#f2c9a0"/><circle cx="84" cy="52" r="13" fill="#8a5a3b" stroke="#5e3c25" stroke-width="2.5"/><circle cx="84" cy="52" r="6.5" fill="#f2c9a0"/><circle cx="50" cy="52" r="32" fill="#8a5a3b" stroke="#5e3c25" stroke-width="2.5"/><path d="M50 34c-13-8-27 0-25 14 0 9 7 11 7 17 0 10 8 17 18 17s18-7 18-17c0-6 7-8 7-17 2-14-12-22-25-14z" fill="#f2c9a0"/>' + HI + EYE2(50) + '<circle cx="47" cy="63" r="1.8" fill="#5e3c25"/><circle cx="53" cy="63" r="1.8" fill="#5e3c25"/><path d="M41 70q9 8 18 0" stroke="#5e3c25" stroke-width="2.4" fill="none" stroke-linecap="round"/>' + CHEEK(64)],
+  elephant:['코끼리','뿌우','<ellipse cx="17" cy="46" rx="16" ry="25" fill="#a9b6c8" stroke="#7d8ba0" stroke-width="2.5"/><ellipse cx="17" cy="47" rx="9" ry="16" fill="#f2c4cf"/><ellipse cx="83" cy="46" rx="16" ry="25" fill="#a9b6c8" stroke="#7d8ba0" stroke-width="2.5"/><ellipse cx="83" cy="47" rx="9" ry="16" fill="#f2c4cf"/><circle cx="50" cy="46" r="28" fill="#b8c4d4" stroke="#7d8ba0" stroke-width="2.5"/><path d="M42 60q-2 20 4 30 7 5 12-1-7-11-3-29z" fill="#b8c4d4" stroke="#7d8ba0" stroke-width="2.5" stroke-linejoin="round"/>' + HI.replace('cy="37"', 'cy="30"').replace('37 37', '37 30') + EYE2(44) + '<path d="M44 81h12M45 86h11" stroke="#7d8ba0" stroke-width="1.6" stroke-linecap="round"/>' + CHEEK(56)],
+  horse:['말','히힝','<path d="M30 24l3-20 12 15z" fill="#c98a5b" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"/><path d="M70 24l-3-20-12 15z" fill="#c98a5b" stroke="#8a5a3b" stroke-width="2.5" stroke-linejoin="round"/><path d="M50 13c-18 0-24 14-24 31 0 22 6 46 24 46s24-24 24-46c0-17-6-31-24-31z" fill="#c98a5b" stroke="#8a5a3b" stroke-width="2.5"/><path d="M40 12q10-10 20 0-4 12-10 19-6-7-10-19z" fill="#5e3c25"/>' + HI.replace('cx="37" cy="37"', 'cx="38" cy="40"').replace('37 37', '38 40') + EYE2(44) + '<ellipse cx="50" cy="75" rx="17" ry="12" fill="#f0c9a5"/><ellipse cx="44" cy="75" rx="2.6" ry="3.6" fill="#6e4a2e"/><ellipse cx="56" cy="75" rx="2.6" ry="3.6" fill="#6e4a2e"/>' + CHEEK(58)],
+  rooster:['닭','꼬끼오','<path d="M36 26q-4-14 6-10 1-12 9-3 7-9 10 5 8 0 3 12z" fill="#e8443a" stroke="#b8302a" stroke-width="2" stroke-linejoin="round"/><circle cx="50" cy="55" r="31" fill="#fff" stroke="#c9ced9" stroke-width="2.5"/>' + HI + EYE2(50) + '<path d="M42 60h16l-8 9z" fill="#f6b51c" stroke="#d4930a" stroke-width="2" stroke-linejoin="round"/><path d="M46 69q4 13 8 0z" fill="#e8443a"/>' + CHEEK(62)],
+  owl:['부엉이','부엉부엉','<path d="M17 24l14 11 19-3 19 3 14-11-2 28c0 23-14 38-31 38S19 75 19 52z" fill="#a8743f" stroke="#7a522a" stroke-width="2.5" stroke-linejoin="round"/><circle cx="36" cy="50" r="14" fill="#f3e2c4"/><circle cx="64" cy="50" r="14" fill="#f3e2c4"/><circle cx="36" cy="50" r="8" fill="#1d2740"/><circle cx="64" cy="50" r="8" fill="#1d2740"/><circle cx="38.6" cy="47" r="2.9" fill="#fff"/><circle cx="66.6" cy="47" r="2.9" fill="#fff"/><path d="M46 60h8l-4 8z" fill="#f2a024"/><path d="M38 77l4 4 4-4M54 77l4 4 4-4M46 84l4 4 4-4" stroke="#7a522a" stroke-width="2" fill="none" stroke-linecap="round"/>'],
+  mouse:['쥐','찍찍','<circle cx="22" cy="30" r="17" fill="#b8bcc8" stroke="#8a8f9e" stroke-width="2.5"/><circle cx="22" cy="30" r="10" fill="#f6b6c6"/><circle cx="78" cy="30" r="17" fill="#b8bcc8" stroke="#8a8f9e" stroke-width="2.5"/><circle cx="78" cy="30" r="10" fill="#f6b6c6"/><ellipse cx="50" cy="60" rx="28" ry="27" fill="#c9cdd8" stroke="#8a8f9e" stroke-width="2.5"/>' + HI.replace('cy="37"', 'cy="47"').replace('37 37', '37 47') + EYE2(56) + '<circle cx="50" cy="69" r="4" fill="#ff7a8a"/><path d="M50 73q-4 4-8 1M50 73q4 4 8 1" stroke="#1d2740" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M18 68l16 1M18 76l16-2M82 68l-16 1M82 76l-16-2" stroke="#8a8f9e" stroke-width="1.6" stroke-linecap="round"/>' + CHEEK(67)]
 };
 const AKEYS = Object.keys(AN);
 const CO = [['빨간','#e8443a'],['노란','#f6b51c'],['파란','#2f7fe0'],['주황','#f28a1e'],['보라','#8b5cf6'],['하늘색','#34b6e4'],['분홍','#ec5fa0'],['초록','#2ea85a']];
 const KEYS = Object.keys(SH);
-const GAMES_BY_AGE = {0:['tap','peek','balloon','together'],
-  1:['memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
-  2:['memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
-  3:['memory','find','count','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon']};
-const GNAME = {tap:'톡톡 놀이',peek:'까꿍',balloon:'풍선 터뜨리기',together:'둘이 같이',memory:'짝꿍 찾기',find:'어디 있을까',count:'몇 개일까',simon:'따라 하기',
+const GAMES_BY_AGE = {0:['tap','family','peek','balloon','together'],
+  1:['family','memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
+  2:['family','memory','find','count','sound','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon','together'],
+  3:['family','memory','find','count','shadow','size','sort','pattern','dots','puzzle','missing','maze','mole','simon']};
+const GNAME = {family:'가족 찾기',tap:'톡톡 놀이',peek:'까꿍',balloon:'풍선 터뜨리기',together:'둘이 같이',memory:'짝꿍 찾기',find:'어디 있을까',count:'몇 개일까',simon:'따라 하기',
   shadow:'그림자 찾기',size:'크기 순서',pattern:'다음은 뭘까',missing:'없어진 것',maze:'길 찾기',
   puzzle:'퍼즐',dots:'점 잇기',sound:'동물 소리',sort:'나눠 담기',mole:'빨리 잡기'};
 const AGE = {
@@ -294,6 +322,39 @@ function winShow(title, stars, msg){
   $('win').classList.add('show'); say(title); try { $('again').focus({preventScroll:true}); } catch (e) {}
 }
 
+/* ===== 우리 가족: 사진은 이 기기(localStorage)에만 둔다 ===== */
+let family = load('playbox-family', []);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[c]);
+const famWithPhoto = () => family.filter(m => m.img && m.name.trim());
+/* 숨긴 화면 안의 같은 id 를 가리키면 일부 브라우저에서 동그랗게 잘리지 않아, 얼굴마다 id 를 따로 쓴다 */
+let faceN = 0;
+function faceInner(m){
+  const id = 'fc' + (++faceN);
+  return `<defs><clipPath id="${id}"><circle cx="50" cy="50" r="44"/></clipPath></defs><circle cx="50" cy="50" r="49" fill="#fff"/><circle cx="50" cy="50" r="46" fill="#ffd23f"/>`
+    + (m.img ? `<image href="${m.img}" x="6" y="6" width="88" height="88" clip-path="url(#${id})" preserveAspectRatio="xMidYMid slice"/>` : '');
+}
+const face = m => `<svg viewBox="0 0 100 100" aria-hidden="true">${faceInner(m)}</svg>`;
+function toFace(file){
+  return new Promise((ok, no) => {
+    const fr = new FileReader();
+    fr.onerror = no;
+    fr.onload = () => { const im = new Image(); im.onerror = no;
+      im.onload = () => { const s = Math.min(im.width, im.height), c = document.createElement('canvas'); c.width = c.height = 240;
+        /* 얼굴은 보통 사진 위쪽에 있어 가운데보다 조금 위를 자른다 */
+        c.getContext('2d').drawImage(im, (im.width - s) / 2, (im.height - s) / 2 * .6, s, s, 0, 0, 240, 240);
+        ok(c.toDataURL('image/jpeg', .82)); };
+      im.src = fr.result; };
+    fr.readAsDataURL(file);
+  });
+}
+function famSave(){ try { localStorage.setItem('playbox-family', JSON.stringify(family)); return true; } catch (e) { return false; } }
+const FAM_PRESET = ['할아버지', '할머니', '엄마', '아빠', '이모', '삼촌', '고모', '형', '누나', '언니', '오빠', '동생', '직접 쓰기'];
+function drawFamily(){
+  $('famList').innerHTML = family.map(m => `<div class="mem" data-id="${m.id}"><button class="ph" data-act="photo" aria-label="${esc(m.name || '가족')} 사진 고르기">${m.img ? face(m) : '사진<br>고르기'}</button><input data-act="name" value="${esc(m.name)}" maxlength="8" placeholder="이름" aria-label="이름"><button class="x" data-act="del">지우기</button></div>`).join('');
+  $('famAdd').innerHTML = FAM_PRESET.map(n => `<button data-add="${n}">+ ${n}</button>`).join('');
+}
+let famPending = null;
+
 /* ===== 아기 놀이: 틀리는 일이 없다. 누르면 반드시 무언가 일어난다 ===== */
 function babyMilestone(n, every){
   if (n % every) return;
@@ -319,13 +380,17 @@ function tap(){
   };
 }
 function peek(){
-  let k = AKEYS[rnd(AKEYS.length)], open = false, n = 0;
+  const fam = famWithPhoto();
+  const pick1 = prev => { let it; do { it = fam.length && Math.random() < .5 ? {m:fam[rnd(fam.length)]} : {a:AKEYS[rnd(AKEYS.length)]}; } while (prev && (it.a ? it.a === prev.a : it.m === prev.m)); return it; };
+  const art = it => it.a ? asvg(it.a) : face(it.m);
+  const nm = it => it.a ? AN[it.a][0] : it.m.name;
+  let it = pick1(null), open = false, n = 0;
   hud('커튼을 톡 누르면 누가 숨어 있을까요?', '');
-  stage.innerHTML = `<div class="field"><button class="curtain" id="ct" aria-label="커튼"><span id="an">${asvg(k)}</span><span class="say" id="sy"></span><span class="cl">까꿍?</span></button></div>`;
+  stage.innerHTML = `<div class="field"><button class="curtain" id="ct" aria-label="커튼"><span id="an">${art(it)}</span><span class="say" id="sy"></span><span class="cl">까꿍?</span></button></div>`;
   $('ct').onclick = () => {
     const ct = $('ct');
-    if (!open) { ct.classList.add('show'); $('sy').textContent = '까꿍! ' + AN[k][0]; say('까꿍! ' + AN[k][1] + ' ' + AN[k][0]); tone(523, 180); later(() => tone(784, 220), 160); n++; babyMilestone(n, 6); }
-    else { ct.classList.remove('show'); later(() => { let nk; do { nk = AKEYS[rnd(AKEYS.length)]; } while (nk === k); k = nk; $('an').innerHTML = asvg(k); }, 450); }
+    if (!open) { ct.classList.add('show'); $('sy').textContent = '까꿍! ' + nm(it); say('까꿍! ' + (it.a ? AN[it.a][1] + ' ' : '') + nm(it) + (it.m ? '!' : '')); tone(523, 180); later(() => tone(784, 220), 160); n++; babyMilestone(n, 6); }
+    else { ct.classList.remove('show'); later(() => { it = pick1(it); $('an').innerHTML = art(it); }, 450); }
     open = !open;
   };
 }
@@ -559,7 +624,10 @@ function shadow(){
     const all = animals().concat(shapes());
     let t; do { t = all[rnd(all.length)]; } while (used.has(t.id)); used.add(t.id);
     if (used.size >= all.length) used.clear();
-    const others = all.filter(o => o.id !== t.id);
+    /* 그림자가 비슷한 동물끼리는 한 문제에 같이 내지 않는다 (12-18 17마리로 늘리며 눈으로 확인한 짝) */
+    const LOOK = [['cat', 'owl', 'pig'], ['duck', 'chick', 'rooster'], ['bear', 'mouse', 'monkey']];
+    const alike = (x, y) => x.a && y.a && LOOK.some(g => g.includes(x.a) && g.includes(y.a));
+    const others = all.filter(o => o.id !== t.id && !alike(o, t));
     const same = shuffle(others.filter(o => !!o.a === !!t.a)), diff = shuffle(others.filter(o => !!o.a !== !!t.a));
     const opts = shuffle([t].concat((age >= 2 ? same.concat(diff) : shuffle(others)).slice(0, C.n - 1)));
     const q = josa(t.n, '의', '의') + ' 그림자를 찾아요';
@@ -689,15 +757,17 @@ function maze(){
     for (let c = 0; c < N * N; c++) { const r = Math.floor(c / N), q = c % N, x = q * 10, y = r * 10;
       if (q < N - 1 && E[c]) lines += `M${x + 10} ${y}V${y + 10}`;
       if (r < N - 1 && S[c]) lines += `M${x} ${y + 10}H${x + 10}`; }
-    hud('병아리를 별까지 데려가요', round + ' / ' + rounds);
+    const fam = famWithPhoto(), walker = fam.length ? fam[rnd(fam.length)] : null, goalM = fam.length > 1 ? shuffle(fam.filter(m => m !== walker))[0] : null;
+    const line = walker ? josa(walker.name, '을', '를') + ' ' + (goalM ? goalM.name + '에게' : '별까지') + ' 데려가요' : '병아리를 별까지 데려가요';
+    hud(line, round + ' / ' + rounds);
     stage.innerHTML = `<div class="maze"><svg viewBox="-2 -2 ${W + 4} ${W + 4}" id="mz" role="img" aria-label="미로">
       <rect x="0" y="0" width="${W}" height="${W}" fill="#fffdf2"/><g id="trail"></g>
-      <svg x="${(N - 1) * 10 + 1}" y="${(N - 1) * 10 + 1}" width="8" height="8" viewBox="0 0 100 100" fill="#f6b51c">${SH.star[1]}</svg>
+      <svg x="${(N - 1) * 10 + 1}" y="${(N - 1) * 10 + 1}" width="8" height="8" viewBox="0 0 100 100" fill="#f6b51c">${goalM ? faceInner(goalM) : SH.star[1]}</svg>
       <path d="${lines}" stroke="#2f7fe0" stroke-width="1.4" stroke-linecap="round" fill="none"/>
       <rect x="0" y="0" width="${W}" height="${W}" fill="none" stroke="#2f7fe0" stroke-width="1.6" rx="1"/>
-      <g class="me" id="me"><svg x="0.5" y="0.5" width="9" height="9" viewBox="0 0 100 100">${AN.chick[2]}</svg></g></svg></div>
+      <g class="me" id="me"><svg x="0.5" y="0.5" width="9" height="9" viewBox="0 0 100 100">${walker ? faceInner(walker) : AN.chick[2]}</svg></g></svg></div>
       <div class="arrows"><span></span><button data-d="N" aria-label="위">▲</button><span></span><button data-d="W" aria-label="왼쪽">◀</button><button data-d="S" aria-label="아래">▼</button><button data-d="E" aria-label="오른쪽">▶</button></div>`;
-    say('병아리를 별까지 데려가요');
+    say(line);
     const me = $('me'), trail = $('trail');
     function go(d){
       if (!can(pos, d)) { tone(160, 120, 'square'); return; }
@@ -705,7 +775,7 @@ function maze(){
       pos += step[d]; moves++; tone(520, 70, 'sine');
       me.style.transform = `translate(${pos % N * 10}px,${Math.floor(pos / N) * 10}px)`;
       if (pos === goal) {
-        stage.onclick = null; keyHandler = null; say('도착! 잘했어요!');
+        stage.onclick = null; keyHandler = null; say(goalM ? goalM.name + ' 만났어요! 잘했어요!' : '도착! 잘했어요!');
         later(() => { if (round === rounds) { const r = moves / best; winShow(praise('미로 탈출!'), r <= 1.3 ? 3 : r <= 2 ? 2 : 1, rounds + '개 미로를 모두 빠져나왔어요.'); } else play(); }, 1200);
       }
     }
@@ -880,8 +950,8 @@ function mole(){
     const free = holes.map((_, i) => i).filter(i => !cur[i]); if (!free.length) return;
     const i = free[rnd(free.length)], o = make1();
     cur[i] = o; if (isTarget(o)) shown++;
-    holes[i].querySelector('span').innerHTML = pic(o); holes[i].classList.add('up'); holes[i].classList.remove('hit');
-    later(() => { if (cur[i] === o) { cur[i] = null; holes[i].classList.remove('up'); } }, C.stay);
+    holes[i].querySelector('span').innerHTML = pic(o); holes[i].classList.add('up'); holes[i].classList.remove('hit'); holes[i].setAttribute('aria-label', o.a ? AN[o.a][0] : o.n);
+    later(() => { if (cur[i] === o) { cur[i] = null; holes[i].classList.remove('up'); holes[i].setAttribute('aria-label', '빈 구멍'); } }, C.stay);
   }
   function loop(){ if (!on) return; pop1(); if (C.two && Math.random() < .4) pop1(); later(loop, C.gap); }
   function tick(){ if (!on) return; left--; hud(rule, '남은 시간 ' + left + '초 · ' + hits + '개'); if (left <= 0) end(); else later(tick, 1000); }
@@ -901,8 +971,46 @@ function mole(){
   };
 }
 
-const GAMES = {tap, peek, balloon, together, memory, find, count, simon, shadow, missing, pattern, size, maze, puzzle, dots, sound:animalSound, sort, mole};
+/* ===== 가족 찾기: 아기는 얼굴과 이름을 듣고, 큰 아이는 이름을 듣고 찾는다 ===== */
+function famGame(){
+  const fam = famWithPhoto(), need = age === 0 ? 1 : 2;
+  if (fam.length < need) {
+    hud('가족 사진이 필요해요', '');
+    stage.innerHTML = `<div class="objs" style="flex-direction:column;gap:14px;font-size:21px;text-align:center;padding:24px">첫 화면 아래 「우리 가족 사진 넣기」에서<br>가족 사진을 ${need}장 이상 넣어 주세요<button id="toFam" class="primary">사진 넣으러 가기</button></div>`;
+    $('toFam').onclick = () => { leave(); setTimeout(() => { $('fam').open = true; $('fam').scrollIntoView({block:'start'}); }, 320); };
+    return;
+  }
+  if (age === 0) {
+    let i = rnd(fam.length), n = 0, busy = false;
+    const show = () => { const m = fam[i % fam.length]; busy = false;
+      hud('누구일까요? 톡 눌러 봐요', '');
+      stage.innerHTML = `<div class="field"><button class="curtain" id="fb" aria-label="${esc(m.name)}" style="background:transparent"><span style="width:78%">${face(m)}</span><span class="say" id="fn" style="opacity:0">${esc(m.name)}</span></button></div>`;
+      $('fb').onclick = () => { if (busy) return; busy = true; $('fn').style.opacity = 1; say(m.name + '!'); tone(523, 160); later(() => tone(784, 200), 140); n++; babyMilestone(n, 8); i++; later(show, 1500); };
+    };
+    show(); return;
+  }
+  const n = Math.min(fam.length, {1:2, 2:3, 3:4}[age]), rounds = Math.min(6, fam.length * 2);
+  let last = null;
+  quiz(rounds, (round, next, miss) => {
+    let tgt; do { tgt = fam[rnd(fam.length)]; } while (fam.length > 1 && tgt === last); last = tgt;
+    const opts = shuffle([tgt].concat(shuffle(fam.filter(m => m !== tgt)).slice(0, n - 1)));
+    const q = josa(tgt.name, '을', '를') + ' 찾아요';
+    hud(q, round + ' / ' + rounds);
+    stage.innerHTML = `<div class="grid" style="--cols:${n === 3 ? 3 : 2}">` + opts.map((m, k) => `<button class="pick face" data-i="${k}" aria-label="${esc(m.name)}">${face(m)}</button>`).join('') + '</div><div class="center"><button id="hear">다시 듣기</button></div>';
+    say(q); $('hear').onclick = () => say(q);
+    let busy = false;
+    stage.onclick = e => {
+      const b = e.target.closest('.pick'); if (!b || busy) return;
+      const m = opts[+b.dataset.i];
+      if (m === tgt) { busy = true; b.classList.add('good'); say('맞아요! ' + tgt.name + '!'); later(next, 1200); }
+      else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); say('그건 ' + josa(m.name, '이에요', '예요')); }
+    };
+  }, wrong => winShow(praise('우리 가족 다 찾았어요!'), stars3(wrong, 0, 2), '가족을 ' + rounds + '번 모두 찾았어요.'));
+}
+
+const GAMES = {tap, peek, balloon, together, memory, find, count, simon, shadow, missing, pattern, size, maze, puzzle, dots, sound:animalSound, sort, mole, family:famGame};
 const TIPS = {
+  family:{0:'가족 얼굴을 보여 주고 이름을 불러 줘요.',1:'가족 2명 중에서 찾아요.',2:'가족 3명 중에서 찾아요.',3:'가족 4명 중에서 찾아요.'},
   tap:'아무 데나 누르면 동물이 나와요. 틀리는 일이 없어요. 12번마다 스티커!',
   peek:'커튼을 누르면 까꿍! 한 번 더 누르면 다시 숨어요.',
   balloon:'떠오르는 풍선을 톡. 10개마다 스티커!',
@@ -944,6 +1052,8 @@ function tileArt(g){
     case 'together': return `${NS(AN.chick[2], 2, 26, 52, 52)}${NS(AN.pig[2], 46, 26, 52, 52)}${NS(SHP('heart', '#ec5fa0'), 39, 4, 22, 22)}`;
     case 'tap': return `${NS(AN.pig[2], 18, 22, 64, 64)}<path d="M12 16l9 9M50 4v11M88 16l-9 9M6 50h11M94 50H83" stroke="#f6b51c" stroke-width="5" stroke-linecap="round"/>`;
     case 'peek': return `<rect x="8" y="8" width="84" height="84" rx="14" fill="#fff"/>${NS(AN.cat[2], 22, 30, 56, 56)}<path d="M8 22q0-14 14-14h56q14 0 14 14v12H8z" fill="#e8443a"/><path d="M24 8v26M40 8v26M56 8v26M72 8v26" stroke="#f06a5f" stroke-width="6"/>`;
+    case 'family': { const fam = famWithPhoto(); if (fam.length) return fam.slice(0, 3).map((m, i) => NS(faceInner(m), [2, 50, 26][i], [30, 30, 2][i], 48, 48)).join('');
+      return `<circle cx="30" cy="56" r="22" fill="#ffd23f"/><circle cx="70" cy="56" r="22" fill="#ffb0c0"/><circle cx="24" cy="52" r="3" fill="#1d2740"/><circle cx="36" cy="52" r="3" fill="#1d2740"/><circle cx="64" cy="52" r="3" fill="#1d2740"/><circle cx="76" cy="52" r="3" fill="#1d2740"/><path d="M24 62q6 6 12 0M64 62q6 6 12 0" stroke="#1d2740" stroke-width="2.5" fill="none" stroke-linecap="round"/>${NS(SHP('heart', '#e8443a'), 38, 6, 24, 24)}`; }
     case 'balloon': return `<ellipse cx="36" cy="38" rx="22" ry="27" fill="#ec5fa0"/><ellipse cx="66" cy="46" rx="22" ry="27" fill="#34b6e4"/><ellipse cx="28" cy="28" rx="5" ry="8" fill="#fff" opacity=".5"/><ellipse cx="58" cy="36" rx="5" ry="8" fill="#fff" opacity=".5"/><path d="M36 65q-4 14 4 28M66 73q4 10-2 22" stroke="#8a8a9a" stroke-width="2" fill="none"/>`;
   }
   return '';
@@ -991,6 +1101,31 @@ for (const id of ['nameBig', 'nameSmall']) $(id).addEventListener('input', () =>
 let restShown = false; const t0 = Date.now();
 setInterval(() => { if (!restShown && Date.now() - t0 > 10 * 60 * 1000) { restShown = true; $('rest').classList.add('show'); say('잠깐 쉬어 갈까요?'); } }, 15000);
 $('restOk').addEventListener('click', () => $('rest').classList.remove('show'));
+$('famAdd').addEventListener('click', e => {
+  const b = e.target.closest('[data-add]'); if (!b) return;
+  const m = {id:'f' + Date.now().toString(36) + rnd(999), name:b.dataset.add === '직접 쓰기' ? '' : b.dataset.add, img:''};
+  family.push(m); famSave(); drawFamily(); famPending = m.id; $('famFile').click();
+});
+$('famList').addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if (!b) return; const id = b.closest('.mem').dataset.id;
+  if (b.dataset.act === 'photo') { famPending = id; $('famFile').click(); }
+  if (b.dataset.act === 'del') {
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = '한 번 더'; setTimeout(() => { if (b.isConnected) { b.classList.remove('sure'); b.textContent = '지우기'; } }, 3000); return; }
+    family = family.filter(m => m.id !== id); famSave(); drawFamily(); drawGames();
+  }
+});
+$('famList').addEventListener('input', e => {
+  if (e.target.dataset.act !== 'name') return; const m = family.find(x => x.id === e.target.closest('.mem').dataset.id);
+  if (m) { m.name = e.target.value.trim(); famSave(); }
+});
+$('famFile').addEventListener('change', async () => {
+  const f = $('famFile').files[0]; $('famFile').value = ''; const m = family.find(x => x.id === famPending); if (!f || !m) return;
+  try { m.img = await toFace(f); } catch (err) { $('famMsg').textContent = '이 사진은 열 수 없어요. 다른 사진을 골라 주세요.'; return; }
+  if (!famSave()) { m.img = ''; $('famMsg').textContent = '저장할 자리가 모자라요. 안 쓰는 가족 사진을 지워 주세요.'; }
+  else $('famMsg').textContent = (m.name || '가족') + ' 사진을 넣었어요.';
+  drawFamily(); drawGames();
+});
+drawFamily();
 $('logo').innerHTML = asvg('chick');
 drawBook(); setSnd();
 window.claude?.hot?.snapshot?.(() => ({age, game, sound}));
