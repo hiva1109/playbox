@@ -190,6 +190,7 @@ button.primary{background:var(--accent);color:#fff}
 #deco{position:fixed;inset:0;pointer-events:none;background:url(img/g/tl.webp) left 42% top 6px/clamp(70px,8vw,100px) no-repeat,url(img/g/tr.webp) left 68% top 26px/clamp(60px,7vw,90px) no-repeat,url(img/g/bl.webp) left 0 bottom 0/clamp(90px,16vw,200px) no-repeat,url(img/g/br.webp) right 0 bottom 0/clamp(90px,16vw,200px) no-repeat}
 @media (max-width:699px){#deco{background-size:0,0,90px,90px}}
 [hidden]{display:none!important}
+.vol{display:flex;align-items:center;gap:14px;font:400 18px "Jua",sans-serif;margin:10px 0}.vol span{min-width:4em}.vol input{flex:1;height:36px;accent-color:var(--accent)}
 #homeView details{background:light-dark(#fff,#24305c)}
 #homeView,#stage{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #homeView input{-webkit-user-select:text;user-select:text}
@@ -247,7 +248,9 @@ img,image{-webkit-user-drag:none}
       <label>작은 아이<input id="nameSmall" maxlength="8" autocomplete="off" placeholder="예: 바다"></label>
     </div>
   </details>
-  <details id="sndHelp"><summary>소리가 안 나요?</summary>
+  <details id="sndHelp"><summary>소리 크기 맞추기 · 소리가 안 나요?</summary>
+    <label class="vol"><span>말소리</span><input type="range" id="volV" min="20" max="160" step="10"></label>
+    <label class="vol"><span>효과음</span><input type="range" id="volF" min="0" max="200" step="10"></label>
     <p class="cnt">하나씩 눌러 보세요. 셋 다 안 들리면 기기 쪽 문제예요 — 옆면 단추로 <b>미디어 음량</b>을 올리고, 블루투스 이어폰·스피커가 이어져 있는지 봐 주세요.</p>
     <div class="row"><button id="tFx">① 효과음</button><button id="tVo">② 말소리</button><button id="tFam">③ 가족 목소리</button></div>
     <p class="cnt" id="tMsg" role="status"></p>
@@ -337,40 +340,70 @@ const big = () => $('nameBig').value.trim(), small = () => $('nameSmall').value.
    1) 말소리는 미리 녹음한 파일(voice-1)을 먼저 쓰고, 파일에 없는 말(아이 이름 등)만 기기에 맡긴다.
    2) 화면을 만질 때마다 소리 장치를 깨운다.  3) 소리 끔은 저장하지 않는다. */
 let ac = null, out = null, fxOut = null, acT = -1, acW = 0;
+/* 소리 균형: 말소리가 주인공, 효과음은 그보다 조금 작게.
+   FXG = 효과음마다 다른 크기를 귀에 들리는 크기로 맞춘 배수 (12-25 하나씩 재서 정함. sfx.js 를 바꾸면 다시 잰다)
+   LAG = 그 효과음이 울린 뒤 말소리가 시작할 때까지 비워 두는 시간(초) — 같이 나오면 서로 덮는다 */
+const FXG = {tap:2.5, step:3.1, flip:2.2, whoosh:1.95, pop:2.9, bump:2, good:2.2, miss:2, sticker:2.1, win:2.6, peek:2, note:3.3};
+const LAG = {good:.42, miss:.36, win:1, sticker:.45, peek:.5, pop:.12};
+let vol = {v:100, f:100}, fxT = 0, fxBus = {};
+const setVol = () => { if (!ac) return; out.gain.value = vol.v / 100; fxOut.gain.cancelScheduledValues(0); fxOut.gain.value = vol.f / 100; };
 function wake(){
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     /* '재생 중'이라면서 시계가 멈춘 장치는 버리고 새로 만든다 */
     if (ac && ac.state === 'running') { const w = Date.now(); if (w - acW > 1500) { if (ac.currentTime === acT) { try { ac.close(); } catch (e) {} ac = null; } else acT = ac.currentTime; acW = w; } }
-    if (!ac || ac.state === 'closed') { ac = new AC(); acT = -1; acW = Date.now(); out = ac.createGain(); const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); fxOut = ac.createGain(); fxOut.gain.value = 3; fxOut.connect(c); }
+    if (!ac || ac.state === 'closed') { ac = new AC(); acT = -1; acW = Date.now(); out = ac.createGain(); const c = ac.createDynamicsCompressor(); out.connect(c); c.connect(ac.destination); fxOut = ac.createGain(); fxOut.connect(c);
+      /* 넘치는 순간만 살짝 누른다. 기본값은 작은 소리까지 눌러 효과음이 날 때마다 말소리가 꺼졌다 커졌다 했다 */
+      c.threshold.value = -8; c.knee.value = 4; c.ratio.value = 12; c.attack.value = .003; c.release.value = .12;
+      fxBus = {}; fxT = 0; setVol(); }
     if (ac.state !== 'running') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }
   } catch (e) {}
 }
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, {capture:true, passive:true});
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); if (again) clearTimers(); } else { if (ac) wake(); if (again) again(); } });
-function sfx(name, opt){ if (!sound) return; wake(); try { if (ac && typeof SFX !== 'undefined') SFX.play(ac, fxOut, name, opt); } catch (e) {} }
+function sfx(name, opt){ if (!sound) return; wake(); try {
+    if (!ac || typeof SFX === 'undefined') return;
+    if (!fxBus[name]) { const g = fxBus[name] = ac.createGain(); g.gain.value = FXG[name] || 2; g.connect(fxOut); }
+    SFX.play(ac, fxBus[name], name, opt); if (LAG[name]) fxT = Math.max(fxT, ac.currentTime + LAG[name]);
+  } catch (e) {} }
 
-const VO = {ix:null, buf:null, cache:new Map(), src:[], tok:0, utter:null, bad:false, done:false};
+const VO = {ix:null, buf:null, cache:new Map(), src:[], tok:0, utter:null, bad:false, done:false, end:0};
 const voReady = Promise.all([fetch('voice-1.json').then(r => r.ok ? r.json() : Promise.reject()), fetch('voice-1.mp3').then(r => r.ok ? r.arrayBuffer() : Promise.reject())])
   .then(([ix, buf]) => { VO.ix = ix; VO.buf = buf; return true; }).catch(() => false).then(ok => { VO.done = true; return ok; });
 function hush(){
-  VO.tok++; for (const s of VO.src) { try { s.stop(); } catch (e) {} } VO.src = [];
+  VO.tok++; VO.end = 0; for (const {s, g} of VO.src) { try { g.gain.setTargetAtTime(0, ac.currentTime, .008); s.stop(ac.currentTime + .05); } catch (e) {} } VO.src = [];
+  if (ac && fxOut) { fxOut.gain.cancelScheduledValues(ac.currentTime); fxOut.gain.setTargetAtTime(vol.f / 100, ac.currentTime, .03); }
   try { if (window.speechSynthesis && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); } catch (e) {}
   try { if (curAudio) curAudio.pause(); } catch (e) {}
 }
 const voHas = k => !!(VO.ix && Object.prototype.hasOwnProperty.call(VO.ix, k));
+/* 녹음마다 다른 크기를 같게 맞출 배수와, 앞쪽 빈 소리를 건너뛸 자리를 찾는다 */
+function level(b, most){
+  const d = b.getChannelData(0), w = Math.round(b.sampleRate * .05), e = []; let pk = 0;
+  for (let i = 0; i < d.length; i += w) { let s = 0, n = Math.min(w, d.length - i); for (let j = i; j < i + n; j++) { s += d[j] * d[j]; const a = Math.abs(d[j]); if (a > pk) pk = a; } e.push(s / n); }
+  const m = Math.max(...e); if (!(m > 1e-7)) return {b, g:1, o:0, n:b.duration};
+  const on = e.filter(x => x > m / 100), rms = Math.sqrt(on.reduce((x, y) => x + y, 0) / on.length), hot = x => x > m / 400;
+  const o = Math.max(0, e.findIndex(hot) - 1) * .05, z = Math.min(b.duration, (e.length - [...e].reverse().findIndex(hot) + 2) * .05);
+  return {b, g:Math.min(.15 / rms, 1.1 / pk, most), o, n:z - o};
+}
 async function voClip(k){
-  if (!VO.cache.has(k)) { const [a, n] = VO.ix[k]; VO.cache.set(k, await ac.decodeAudioData(VO.buf.slice(a, a + n))); if (VO.cache.size > 80) VO.cache.delete(VO.cache.keys().next().value); }
+  if (!VO.cache.has(k)) { const [a, n] = VO.ix[k]; VO.cache.set(k, level(await ac.decodeAudioData(VO.buf.slice(a, a + n)), 2)); if (VO.cache.size > 80) VO.cache.delete(VO.cache.keys().next().value); }
   return VO.cache.get(k);
 }
+/* 조각을 차례로 튼다. 효과음이 울리는 동안은 기다리고, 말하는 동안은 효과음을 절반으로 낮춘다 */
+function line(cs){
+  let at = Math.max(ac.currentTime + .03, fxT); const from = at;
+  for (const c of cs) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = c.b; g.gain.value = c.g; s.connect(g); g.connect(out); s.start(at, c.o, c.n); VO.src.push({s, g}); at += c.n + .06; }
+  VO.end = at; const f = vol.f / 100; fxOut.gain.cancelScheduledValues(ac.currentTime); fxOut.gain.setTargetAtTime(f * .5, from, .04); fxOut.gain.setTargetAtTime(f, at, .08);
+}
+/* 아직 말하는 중인가 — 다음 문제가 말을 자르지 않게 기다릴 때 쓴다 */
+const talking = () => { try { return !!(ac && ac.state === 'running' && VO.end > ac.currentTime) || !!(window.speechSynthesis && speechSynthesis.speaking) || !!(curAudio && !curAudio.paused && !curAudio.ended); } catch (e) { return false; } };
 async function playClips(keys){
   wake(); if (!ac || !keys.length) return false;
   const my = VO.tok;
   try {
     const bufs = await Promise.all(keys.map(voClip)); if (my !== VO.tok || !sound) return true;
-    let at = ac.currentTime + .03;
-    for (const b of bufs) { const s = ac.createBufferSource(); s.buffer = b; s.connect(out); s.start(at); VO.src.push(s); at += b.duration + .06; }
-    return true;
+    line(bufs); return true;
   } catch (e) { return false; }
 }
 /* 기기의 글 읽어 주기. 1.5초 안에 시작하지 않으면 고장으로 보고, 다음부터는 있는 파일만 튼다 */
@@ -378,7 +411,7 @@ function speak(t, have){
   const my = VO.tok, plan = () => { if (my === VO.tok) playClips(have); };
   try {
     const vs = speechSynthesis.getVoices(); if (VO.bad || (vs.length && !vs.some(v => /^ko/i.test(v.lang)))) { plan(); return; }
-    const u = new SpeechSynthesisUtterance(t); let on = false; u.lang = 'ko-KR'; u.rate = .92; u.pitch = 1.15;
+    const u = new SpeechSynthesisUtterance(t); let on = false; u.lang = 'ko-KR'; u.volume = Math.min(1, vol.v / 100); u.rate = .92; u.pitch = 1.15;
     u.onstart = () => { on = true; }; u.onerror = e => { if (!on && e.error !== 'canceled' && e.error !== 'interrupted') { on = true; VO.bad = true; plan(); } };
     VO.utter = u; speechSynthesis.speak(u);
     setTimeout(() => { if (!on && my === VO.tok) { VO.bad = true; try { speechSynthesis.cancel(); } catch (e) {} plan(); } }, 1500);
@@ -399,6 +432,8 @@ function sayNow(t, parts){
 const popSound = () => sfx('pop');
 let timers = [];
 const later = (f, ms) => timers.push(setTimeout(f, ms));
+/* ms 뒤에 넘어가되, 하던 말이 있으면 끝까지 듣고 넘어간다 (길어야 2.5초 더) */
+const after = (f, ms) => { let n = 0; const go = () => { if (talking() && n++ < 25) later(go, 100); else f(); }; later(go, ms); };
 let again = null;   // 지금 보여 주는 장면을 처음부터 다시 — 화면이 꺼졌다 켜질 때 쓴다
 function clearTimers(){ timers.forEach(clearTimeout); timers = []; }
 function hud(q, info){ $('q').textContent = q; $('info').textContent = info || ''; }
@@ -474,13 +509,17 @@ const VDB = (() => {
   const run = (mode, f) => open().then(db => new Promise((ok, no) => { const tx = db.transaction('v', mode), q = f(tx.objectStore('v')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }));
   return {get:k => run('readonly', s => s.get(k)), put:(k, v) => run('readwrite', s => s.put(v, k)), del:k => run('readwrite', s => s.delete(k)), keys:() => run('readonly', s => s.getAllKeys())};
 })();
-const voiceURL = {};
+const voiceURL = {}, famClip = {};
 let curAudio = null, rec = null;
 const hasVoice = (m, slot) => !!(m && voiceURL[m.id + ':' + slot]);
 function playVoiceKey(k, instead){
   const u = voiceURL[k]; if (!u || !sound) return false;
   hush();
-  try { curAudio = new Audio(u); const pr = curAudio.play(); if (pr && pr.catch) pr.catch(e => { if (e.name !== 'AbortError' && instead) say(instead); }); } catch (e) { return false; }
+  const my = VO.tok, old = () => { if (my !== VO.tok) return; try { curAudio = new Audio(u); curAudio.volume = Math.min(1, vol.v / 100); const pr = curAudio.play(); if (pr && pr.catch) pr.catch(e => { if (e.name !== 'AbortError' && instead) say(instead); }); } catch (e) { if (instead) say(instead); } };
+  wake(); if (!ac) { old(); return true; }
+  /* 크기를 기계 목소리와 같게 맞춰 튼다 (멀리서 작게 녹음해도). 못 풀면 그냥 튼다 */
+  (famClip[u] = famClip[u] || fetch(u).then(r => r.arrayBuffer()).then(b => ac.decodeAudioData(b)).then(b => level(b, 12)))
+    .then(c => { if (my === VO.tok && sound) line([c]); }).catch(() => { delete famClip[u]; old(); });
   return true;
 }
 /* 녹음이 있으면 가족 목소리를, 없으면 기계 목소리를 */
@@ -607,7 +646,7 @@ function together(){
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const o = opts[+b.dataset.i];
-      if (o.n === target.n) { busy = true; b.classList.add('good'); sfx('good'); got++; say(nb() + ' 맞아요!'); later(got >= GOAL ? done : babyTurn, 1100); }
+      if (o.n === target.n) { busy = true; b.classList.add('good'); sfx('good'); got++; say(nb() + ' 맞아요!'); after(got >= GOAL ? done : babyTurn, 1100); }
       else { b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('다시 찾아볼까?'); }
     };
   }
@@ -708,7 +747,7 @@ function find(){
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const o = opts[+b.dataset.i];
-      if (o.n === target.n) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요!'); streak++; if (age === 1 && streak >= 2) { bump('find', 1); streak = 0; } later(next, 900); }
+      if (o.n === target.n) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요!'); streak++; if (age === 1 && streak >= 2) { bump('find', 1); streak = 0; } after(next, 900); }
       else { wrong++; streak = 0; if (age === 1) bump('find', -1); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say(josa(o.n, '이에요', '예요') + '. 다시 찾아볼까요?'); }
     };
   }
@@ -747,7 +786,7 @@ function count(){
     say(q, C.op ? q.replace('?', '').split(/(?<=더하기|빼기) /) : null);
     stage.onclick = e => {
       const b = e.target.closest('.nums button'); if (!b || busy) return;
-      if (+b.dataset.v === ans) { busy = true; b.classList.add('good'); sfx('good'); say(ans + '! 맞아요!'); streak++; if (age === 1 && streak >= 2) { bump('count', 1); streak = 0; } later(next, 1000); }
+      if (+b.dataset.v === ans) { busy = true; b.classList.add('good'); sfx('good'); say(ans + '! 맞아요!'); streak++; if (age === 1 && streak >= 2) { bump('count', 1); streak = 0; } after(next, 1000); }
       else { wrong++; streak = 0; if (age === 1) bump('count', -1); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('다시 세어 볼까요?'); }
     };
   }
@@ -825,7 +864,7 @@ function shadow(){
     let busy = false;
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
-      if (opts[+b.dataset.i].id === t.id) { busy = true; b.classList.remove('sil'); b.classList.add('good'); sfx('good'); say('맞아요! ' + t.n); later(next, 1100); }
+      if (opts[+b.dataset.i].id === t.id) { busy = true; b.classList.remove('sil'); b.classList.add('good'); sfx('good'); say('맞아요! ' + t.n); after(next, 1100); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('모양을 잘 봐요'); }
     };
   }, wrong => winShow(praise('그림자를 다 찾았어요!'), stars3(wrong, 1, 4), rounds + '문제를 모두 풀었어요.'));
@@ -856,7 +895,7 @@ function missing(){
       let busy = false;
       stage.onclick = e => {
         const b = e.target.closest('button.pick'); if (!b || busy) return;
-        if (opts[+b.dataset.i] === items[gone]) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요! ' + items[gone].n); later(next, 1100); }
+        if (opts[+b.dataset.i] === items[gone]) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요! ' + items[gone].n); after(next, 1100); }
         else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('그건 아직 있어요'); }
       };
     }, C.show);
@@ -887,7 +926,7 @@ function pattern(){
     let busy = false;
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
-      if (opts[+b.dataset.i].n === ans.n) { busy = true; b.classList.add('good'); sfx('good'); stage.querySelector('.qm').outerHTML = pic(ans); say('맞아요! ' + ans.n); later(next, 1200); }
+      if (opts[+b.dataset.i].n === ans.n) { busy = true; b.classList.add('good'); sfx('good'); stage.querySelector('.qm').outerHTML = pic(ans); say('맞아요! ' + ans.n); after(next, 1200); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('처음부터 다시 따라가 봐요'); }
     };
   }, wrong => winShow(praise('규칙을 다 찾았어요!'), stars3(wrong, 1, 3), rounds + '문제를 모두 풀었어요.'));
@@ -910,7 +949,7 @@ function size(){
       const b = e.target.closest('.pick'); if (!b || busy || b.classList.contains('got')) return;
       if (cells[+b.dataset.i].s === order[k]) {
         k++; b.classList.add('got'); b.insertAdjacentHTML('beforeend', `<span class="badge">${k}</span>`); sfx('step', {i:k * 2});
-        if (k === n) { busy = true; say('딱 맞아요!'); later(next, 1100); }
+        if (k === n) { busy = true; say('딱 맞아요!'); after(next, 1100); }
       } else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say(big1 ? '더 큰 게 있어요' : '더 작은 게 있어요'); }
     };
   }, wrong => winShow(praise('크기 박사!'), stars3(wrong, 1, 4), rounds + '판을 모두 맞췄어요.'));
@@ -1161,7 +1200,7 @@ function animalSound(){
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const a = opts[+b.dataset.i];
-      if (a === t) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요! ' + AN[t][0]); later(next, 1100); }
+      if (a === t) { busy = true; b.classList.add('good'); sfx('good'); say('맞아요! ' + AN[t][0]); after(next, 1100); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say(josa(AN[a][0], '은', '는') + ' ' + AN[a][1] + '. 다시 들어 봐요'); }
     };
   }, wrong => winShow(praise('귀가 밝아요!'), stars3(wrong, 0, 2), rounds + '문제를 모두 맞혔어요.'));
@@ -1194,7 +1233,7 @@ function sort(){
   function put(b){
     if (busy || !cur) return;
     const i = +b.dataset.b;
-    if (i === cur.bi) { busy = true; counts[i]++; done++; sfx('good'); say('딩동!'); b.querySelector('.cnt').textContent = counts[i] + '개'; later(next, 700); }
+    if (i === cur.bi) { busy = true; counts[i]++; done++; sfx('good'); say('딩동!'); b.querySelector('.cnt').textContent = counts[i] + '개'; after(next, 700); }
     else { wrong++; b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say(byShape ? '모양을 봐요' : '색을 봐요'); }
   }
   next();
@@ -1257,7 +1296,7 @@ function famGame(){
     const show = () => { const m = fam[i % fam.length]; busy = false;
       hud('누구일까요? 톡 눌러 봐요', '');
       stage.innerHTML = `<div class="field"><button class="curtain" id="fb" aria-label="${esc(m.name)}" style="background:transparent"><span style="width:min(78%,60dvh)">${face(m)}</span><span class="say" id="fn" style="opacity:0">${esc(m.name)}</span></button></div>`;
-      $('fb').onclick = () => { if (busy) return; busy = true; $('fn').style.opacity = 1; voiceOr(m, 'call', m.name + '!'); sfx('peek'); n++; babyMilestone(n, 8); i++; later(show, 1500); };
+      $('fb').onclick = () => { if (busy) return; busy = true; $('fn').style.opacity = 1; voiceOr(m, 'call', m.name + '!'); sfx('peek'); n++; babyMilestone(n, 8); i++; after(show, 1500); };
     };
     show(); return;
   }
@@ -1274,7 +1313,7 @@ function famGame(){
     stage.onclick = e => {
       const b = e.target.closest('.pick'); if (!b || busy) return;
       const m = opts[+b.dataset.i];
-      if (m === tgt) { busy = true; b.classList.add('good'); sfx('good'); voiceOr(tgt, 'call', '맞아요! ' + tgt.name + '!'); later(next, 1500); }
+      if (m === tgt) { busy = true; b.classList.add('good'); sfx('good'); voiceOr(tgt, 'call', '맞아요! ' + tgt.name + '!'); after(next, 1500); }
       else { miss(); b.classList.remove('bad'); void b.offsetWidth; b.classList.add('bad'); sfx('miss'); say('그건 ' + josa(m.name, '이에요', '예요')); }
     };
   }, wrong => winShow(praise('우리 가족 다 찾았어요!'), stars3(wrong, 0, 2), '가족을 ' + rounds + '번 모두 찾았어요.'));
@@ -1345,6 +1384,9 @@ for (const b of document.querySelectorAll('[data-age]')) b.addEventListener('cli
 $('gameRow').addEventListener('click', e => { const b = e.target.closest('[data-game]'); if (b) sfx('tap'); if (b) openGame(b.dataset.game); });
 function flipSnd(){ sound = !sound; setSnd(); if (sound) { sfx('good'); say('소리를 켰어요'); } else hush(); }
 $('snd').addEventListener('click', flipSnd); $('mute').addEventListener('click', flipSnd);
+{ const q = load('playbox-vol', null); if (q && q.v >= 20 && q.v <= 160 && q.f >= 0 && q.f <= 200) vol = q; $('volV').value = vol.v; $('volF').value = vol.f;
+  /* 놓으면 실제 놀이처럼 「딩동댕 + 맞아요!」를 들려준다 */
+  for (const [i, k] of [['volV', 'v'], ['volF', 'f']]) { $(i).addEventListener('input', () => { vol[k] = +$(i).value; setVol(); }); $(i).addEventListener('change', () => { keep('playbox-vol', vol); if (!sound) flipSnd(); else { sfx('good'); say('맞아요!'); } }); } }
 /* 소리 시험: 어디까지 되는지 글로도 알려 준다 */
 { const msg = s => { $('tMsg').textContent = s; }, on = () => { if (!sound) flipSnd(); };
   $('tFx').addEventListener('click', () => { on(); sfx('win'); setTimeout(() => msg(ac && ac.state === 'running' ? '효과음을 내보내고 있어요. 안 들리면 미디어 음량을 올려 주세요.' : '이 화면이 소리를 막고 있어요. 크롬으로 열어 주세요.'), 500); });
