@@ -242,10 +242,11 @@ img,image{-webkit-user-drag:none}
     <div class="row famadd" id="famAdd"></div>
     <input type="file" id="famFile" accept="image/*" hidden>
   </details>
-  <details id="nm"><summary>아이 이름 넣기 (칭찬할 때 불러 줘요)</summary>
+  <details id="nm"><summary>아이 이름 넣기 (칭찬할 때 화면에 나와요)</summary>
     <div class="names">
       <label>큰 아이<input id="nameBig" maxlength="8" autocomplete="off" placeholder="예: 하늘"></label>
       <label>작은 아이<input id="nameSmall" maxlength="8" autocomplete="off" placeholder="예: 바다"></label>
+      <label style="flex:1 1 100%;flex-direction:row;align-items:center;gap:10px"><input type="checkbox" id="callName" style="width:26px;height:26px;min-height:0;flex:none">이름도 소리로 부르기 (태블릿 목소리라 늦거나 다르게 들릴 수 있어요)</label>
     </div>
   </details>
   <details id="sndHelp"><summary>소리 크기 맞추기 · 소리가 안 나요?</summary>
@@ -344,7 +345,7 @@ let ac = null, out = null, fxOut = null, acT = -1, acW = 0;
    FXG = 효과음마다 다른 크기를 귀에 들리는 크기로 맞춘 배수 (12-25 하나씩 재서 정함. sfx.js 를 바꾸면 다시 잰다)
    LAG = 그 효과음이 울린 뒤 말소리가 시작할 때까지 비워 두는 시간(초) — 같이 나오면 서로 덮는다 */
 const FXG = {tap:2.5, step:3.1, flip:2.2, whoosh:1.95, pop:2.9, bump:2, good:2.2, miss:2, sticker:2.1, win:2.6, peek:2, note:3.3};
-const LAG = {good:.42, miss:.36, win:1, sticker:.45, peek:.5, pop:.12};
+const LAG = {good:.24, miss:.22, win:.6, sticker:.28, peek:.26, pop:.06};
 let vol = {v:100, f:100}, fxT = 0, fxBus = {};
 const setVol = () => { if (!ac) return; out.gain.value = vol.v / 100; fxOut.gain.cancelScheduledValues(0); fxOut.gain.value = vol.f / 100; };
 function wake(){
@@ -359,7 +360,7 @@ function wake(){
     if (ac.state !== 'running') { const r = ac.resume(); if (r && r.catch) r.catch(() => {}); }
   } catch (e) {}
 }
-for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, {capture:true, passive:true});
+for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, wake, {capture:true, passive:true});
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hush(); if (again) clearTimers(); } else { if (ac) wake(); if (again) again(); } });
 function sfx(name, opt){ if (!sound) return; wake(); try {
     if (!ac || typeof SFX === 'undefined') return;
@@ -390,11 +391,11 @@ async function voClip(k){
   if (!VO.cache.has(k)) { const [a, n] = VO.ix[k]; VO.cache.set(k, level(await ac.decodeAudioData(VO.buf.slice(a, a + n)), 2)); if (VO.cache.size > 80) VO.cache.delete(VO.cache.keys().next().value); }
   return VO.cache.get(k);
 }
-/* 조각을 차례로 튼다. 효과음이 울리는 동안은 기다리고, 말하는 동안은 효과음을 절반으로 낮춘다 */
+/* 조각을 차례로 튼다. 효과음이 울리는 동안은 기다리고, 말하는 동안은 효과음을 3분의 1로 낮춘다 */
 function line(cs){
   let at = Math.max(ac.currentTime + .03, fxT); const from = at;
   for (const c of cs) { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = c.b; g.gain.value = c.g; s.connect(g); g.connect(out); s.start(at, c.o, c.n); VO.src.push({s, g}); at += c.n + .06; }
-  VO.end = at; const f = vol.f / 100; fxOut.gain.cancelScheduledValues(ac.currentTime); fxOut.gain.setTargetAtTime(f * .5, from, .04); fxOut.gain.setTargetAtTime(f, at, .08);
+  VO.end = at; const f = vol.f / 100; fxOut.gain.cancelScheduledValues(ac.currentTime); fxOut.gain.setTargetAtTime(f * .35, from - .02, .025); fxOut.gain.setTargetAtTime(f, at, .08);
 }
 /* 아직 말하는 중인가 — 다음 문제가 말을 자르지 않게 기다릴 때 쓴다 */
 const talking = () => { try { return !!(ac && ac.state === 'running' && VO.end > ac.currentTime) || !!(window.speechSynthesis && speechSynthesis.speaking) || !!(curAudio && !curAudio.paused && !curAudio.ended); } catch (e) { return false; } };
@@ -424,8 +425,14 @@ function say(t, parts){
   if (!VO.done) { const my = VO.tok; Promise.race([voReady, new Promise(r => setTimeout(r, 4000))]).then(() => { if (my === VO.tok) sayNow(t, parts); }); return; }
   sayNow(t, parts);
 }
+function noName(k){
+  if (voHas(k)) return k; let s = k;
+  for (const [n, w] of [[big(), '큰 친구'], [small(), '작은 친구']]) if (n) { if (s === n) return ''; s = s.replace(josa(n, '과', '와') + ' ', w + '와 ').replace(n + ' ', w + ' '); if (s.endsWith(' ' + n)) s = s.slice(0, -n.length) + w; }
+  return voHas(s) ? s : k;
+}
 function sayNow(t, parts){
-  const keys = (parts || String(t).split(/[.!?,]+/)).map(s => s.trim()).filter(Boolean), have = keys.filter(voHas);
+  let keys = (parts || String(t).split(/[.!?,]+/)).map(s => s.trim()).filter(Boolean); if (!callName) keys = keys.map(noName).filter(Boolean);
+  const have = keys.filter(voHas);
   if (have.length === keys.length) { const my = VO.tok; playClips(keys).then(ok => { if (!ok && my === VO.tok) speak(t, []); }); }
   else speak(t, have);
 }
@@ -509,6 +516,7 @@ const VDB = (() => {
   const run = (mode, f) => open().then(db => new Promise((ok, no) => { const tx = db.transaction('v', mode), q = f(tx.objectStore('v')); tx.oncomplete = () => ok(q && q.result); tx.onerror = () => no(tx.error); }));
   return {get:k => run('readonly', s => s.get(k)), put:(k, v) => run('readwrite', s => s.put(v, k)), del:k => run('readwrite', s => s.delete(k)), keys:() => run('readonly', s => s.getAllKeys())};
 })();
+let callName = load('playbox-callname', false);
 const voiceURL = {}, famClip = {};
 let curAudio = null, rec = null;
 const hasVoice = (m, slot) => !!(m && voiceURL[m.id + ':' + slot]);
@@ -658,7 +666,7 @@ function together(){
     $('bb').onclick = () => { if (busy) return; busy = true; popSound(); got++;
       const fp = famPool(), f = fp.length ? fp[rnd(fp.length)] : null;
       $('bb').innerHTML = f ? `<span style="width:46%">${face(f.m)}</span><span class="say" style="opacity:1">까꿍! ${esc(f.n)}</span>` : '<span style="font:400 48px Jua,sans-serif;color:#1d2740">뻥!</span>';
-      voiceOr(f && f.m, 'call', f ? '뻥! 까꿍, ' + f.n + '! ' + ns() + ' 최고!' : '뻥! ' + ns() + ' 최고!'); later(got >= GOAL ? done : bigTurn, f ? 1500 : 1100); };
+      voiceOr(f && f.m, 'call', f ? '뻥! 까꿍, ' + f.n + '! ' + ns() + ' 최고!' : '뻥! ' + ns() + ' 최고!'); after(got >= GOAL ? done : bigTurn, f ? 1500 : 1100); };
   }
   function done(){
     stage.innerHTML = draw(); hud('함께 별 ' + GOAL + '개!', '');
@@ -1080,11 +1088,21 @@ function maze(){
 }
 addEventListener('keydown', e => keyHandler && keyHandler(e));
 
+/* 놀이판의 단추는 손가락이 닿는 순간 눌린다. 원래는 손을 뗄 때 눌려서, 꾹 누르는 아이에게는
+   그림도 소리도 0.7초씩 늦었다 (12-25 태블릿 「소리가 늦다」). 뗄 때 오는 두 번째 누름은 버린다. */
+{ const eaten = new Set(); let last = 0;
+  stage.addEventListener('pointerdown', e => {
+    eaten.delete(e.pointerId); if (e.pointerType === 'mouse') return;
+    const b = e.target.closest('button'); if (!b || b.disabled || b.closest('.pz,.full')) return;
+    eaten.add(e.pointerId); const n = performance.now(); if (n - last < 90) return; last = n; b.click();   // 손바닥이 여러 개를 한꺼번에 누르면 하나만
+  });
+  addEventListener('click', e => { if (e.isTrusted && eaten.delete(e.pointerId)) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+}
 /* 끌기와 누르기를 함께 받는다. 손가락 하나만 따라가고, 손바닥 등 나머지는 무시한다 */
 const inside = (el, x, y, pad) => { const r = el.getBoundingClientRect(); return x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad; };
 function dragging(root, sel, on){
   let id = null, el = null, sx = 0, sy = 0, moved = false;
-  root.addEventListener('pointerdown', e => { if (id !== null) return; const b = e.target.closest(sel); if (!b) return; e.preventDefault(); id = e.pointerId; el = b; sx = e.clientX; sy = e.clientY; moved = false; try { root.setPointerCapture(id); } catch (x) {} });
+  root.addEventListener('pointerdown', e => { if (id !== null) return; const b = e.target.closest(sel); if (!b) return; e.preventDefault(); id = e.pointerId; el = b; sx = e.clientX; sy = e.clientY; moved = false; el.classList.add('held'); sfx('tap'); try { root.setPointerCapture(id); } catch (x) {} });
   root.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const dx = e.clientX - sx, dy = e.clientY - sy;
     if (!moved && Math.hypot(dx, dy) < 12) return; moved = true; el.classList.add('held'); el.style.transform = `translate(${dx}px,${dy}px) scale(1.06)`; });
   const end = (e, ok) => { if (e.pointerId !== id) return; id = null; el.classList.remove('held'); el.style.transform = ''; const b = el; el = null; if (!ok) return; if (moved) on.drop(b, e.clientX, e.clientY); else on.tap(b); };
@@ -1122,7 +1140,7 @@ function puzzle(){
     let solved = false;
     const swap = (x, y) => { [perm[x], perm[y]] = [perm[y], perm[x]]; moves++; sfx('flip'); sel = -1; draw(); check(); };
     dragging(stage.querySelector('.pz'), '.pz button', {
-      tap: b => { if (solved) return; const i = +b.dataset.i; if (sel < 0) { sel = i; b.classList.add('sel'); sfx('tap'); } else if (sel !== i) swap(sel, i); else { sel = -1; draw(); } },
+      tap: b => { if (solved) return; const i = +b.dataset.i; if (sel < 0) { sel = i; b.classList.add('sel'); } else if (sel !== i) swap(sel, i); else { sel = -1; draw(); } },
       drop: (b, x, y) => { if (solved) return; const o = [...stage.querySelectorAll('.pz button')].find(q => q !== b && inside(q, x, y, 0)); if (o) swap(+b.dataset.i, +o.dataset.i); }
     });
     function check(){
@@ -1226,7 +1244,7 @@ function sort(){
     hud(byShape ? '모양으로 나눠요 (색은 상관없어요)' : '색으로 나눠요', (done + 1) + ' / ' + total);
     stage.innerHTML = `<div class="objs" style="min-height:120px"><span class="it" id="it">${svg(cur.it)}</span></div><p class="turn" style="margin:0">${josa(cur.it.n, '은', '는')} 어디로?</p><div class="bins" style="--cols:${bins.length}">${bins.map(binHtml).join('')}</div>`;
     stage.querySelector('.objs svg').style.width = 'clamp(90px,22vw,150px)';
-    dragging(stage.querySelector('.objs'), '.it', {tap:() => sfx('tap'), drop:(b, x, y) => { const q = [...stage.querySelectorAll('[data-b]')], o = q.find(k => inside(k, x, y, 0)) || q.find(k => inside(k, x, y, 30)); if (o) put(o); }});
+    dragging(stage.querySelector('.objs'), '.it', {tap:() => {}, drop:(b, x, y) => { const q = [...stage.querySelectorAll('[data-b]')], o = q.find(k => inside(k, x, y, 0)) || q.find(k => inside(k, x, y, 30)); if (o) put(o); }});
     say(josa(cur.it.n, '은', '는') + ' 어디로 갈까요?');
   }
   stage.onclick = e => { const b = e.target.closest('[data-b]'); if (b) put(b); };
@@ -1397,6 +1415,7 @@ $('home2').addEventListener('click', leave);
 $('back').addEventListener('click', leave);
 $('bookBtn').addEventListener('click', () => { const on = !$('book').classList.contains('show'); $('book').classList.toggle('show', on); $('bookBtn').setAttribute('aria-pressed', String(on)); });
 { const n = load('playbox-names', {}); $('nameBig').value = n.big || ''; $('nameSmall').value = n.small || ''; }
+$('callName').checked = callName; $('callName').addEventListener('change', () => { callName = $('callName').checked; keep('playbox-callname', callName); });
 for (const id of ['nameBig', 'nameSmall']) $(id).addEventListener('input', () => keep('playbox-names', {big:big(), small:small()}));
 /* 10분 놀면 한 번, 쉬면서 진짜 물건 찾기를 권한다 */
 let restShown = false; const t0 = Date.now();
